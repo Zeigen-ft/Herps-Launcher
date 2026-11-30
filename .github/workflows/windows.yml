@@ -125,6 +125,36 @@ jobs:
           name: Herspers-Minecraft-Windows-x64
           path: dist/windows-x86_64/*.zip
           if-no-files-found: error
+      - name: Prepare existing Tailscale host shortcut and checksums
+        if: github.ref_name == 'feature/native-server-optimizations'
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $bundle = 'dist/windows-x86_64/Herspers-Minecraft'
+          Copy-Item packaging/windows/Start-Existing-Server.cmd $bundle
+          Copy-Item docs/OPTIMIZED-SERVER.md "$bundle/OPTIMIZED-SERVER.txt"
+          $hostShortcut = (Resolve-Path "$bundle/Start-Existing-Server.cmd").Path
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'herps-absent-host'
+          cmd /d /c "call `"$hostShortcut`" <NUL"
+          if ($LASTEXITCODE -ne 2 -or (Test-Path $env:LOCALAPPDATA)) {
+            throw 'Shortcut did not stop safely for a missing server.'
+          }
+          $global:LASTEXITCODE = 0
+          Push-Location $bundle
+          try {
+            Get-ChildItem -Recurse -File | Sort-Object FullName | ForEach-Object {
+              $name = [IO.Path]::GetRelativePath($PWD.Path, $_.FullName).Replace('\','/')
+              '{0}  {1}' -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $name
+            } | Set-Content -LiteralPath "$env:RUNNER_TEMP/herps-server-SHA256SUMS.txt" -Encoding ascii
+            Copy-Item "$env:RUNNER_TEMP/herps-server-SHA256SUMS.txt" SHA256SUMS.txt
+          } finally { Pop-Location }
+      - name: Upload ready-to-extract private server
+        if: github.ref_name == 'feature/native-server-optimizations'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Herps-Optimized-Server-Windows-x64
+          path: dist/windows-x86_64/Herspers-Minecraft/
+          if-no-files-found: error
       - name: Preserve diagnostic build after a later check fails
         if: failure() && steps.native-build.outcome == 'success'
         uses: actions/upload-artifact@v4

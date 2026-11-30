@@ -92,6 +92,25 @@
      lod_observe: horizon_client::fast_hash::FxHashSet<(i32, i32)>,
      /// Beacon beam sections kept after their chunk unloads, so far terrain
      /// LOD still draws their beams (`beacon_geometry` refreshes them).
+@@ -10538,14 +10562,14 @@
+     fn tick_mobs(&mut self) -> Result<()> {
+         self.tick_creatures()?;
+         self.position_rider();
+-        self.tick_stats();
+-        self.tick_scoreboard();
++        horizon_client::spans::time("tick_stats", || self.tick_stats());
++        horizon_client::spans::time("tick_scoreboard", || self.tick_scoreboard());
+         self.load_bossbars();
+-        self.tick_functions();
++        horizon_client::spans::time("tick_functions", || self.tick_functions());
+         self.tick_worldborder();
+         self.tick_subtitles();
+         self.spawn_phantoms();
+-        self.tick_advancements();
++        horizon_client::spans::time("tick_advancements", || self.tick_advancements());
+         self.tick_player_model();
+         Ok(())
+     }
 @@ -10652,7 +10676,13 @@
                  options,
              } => self.open_world(&folder, Some(&name), seed, creative, Some(&options))?,

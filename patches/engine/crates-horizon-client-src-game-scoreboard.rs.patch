@@ -1,0 +1,29 @@
+--- a/crates/horizon-client/src/game/scoreboard.rs
++++ b/crates/horizon-client/src/game/scoreboard.rs
+@@ -251,7 +251,16 @@
+         &mut self,
+         candidates: &[Target],
+         s: &Selector,
+-    ) -> HashSet<Target> {
++    ) -> Option<HashSet<Target>> {
++        if s.scores.is_empty()
++            && s.teams.is_empty()
++            && s.tags.is_empty()
++            && s.nbt.is_empty()
++            && s.predicates.is_empty()
++            && s.advancements.is_empty()
++        {
++            return None;
++        }
+         let mut pass = HashSet::new();
+         let needs_holder = !s.scores.is_empty() || !s.teams.is_empty();
+         for &t in candidates {
+@@ -332,7 +341,7 @@
+                 pass.insert(t);
+             }
+         }
+-        pass
++        Some(pass)
+     }
+ 
+     /// `advancements=` of a selector, against the player's progress.

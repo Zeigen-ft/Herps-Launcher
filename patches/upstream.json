@@ -40,7 +40,7 @@
     {
       "path": "crates/horizon-client/src/game.rs",
       "before_sha256": "de63b396454bbd394d4f3ca72fe0a54b83e3c0171cab6aca73b94bcd9c0de1bf",
-      "after_sha256": "826c51031c6a8b9c1c412aef727c20e8265b1cead87f21a6743ea144f6adcbd9",
+      "after_sha256": "e0711cf23abaea7966207828b76b39d818f5da45c521eb6201f60977f1dc1557",
       "patch": "engine/crates-horizon-client-src-game.rs.patch"
     },
     {
@@ -282,6 +282,30 @@
       "before_sha256": "a59c99eb9e199495fa55e49d41a3bd3899d5b9ef0e34ba23f94ac53c3d4f581d",
       "after_sha256": "7c90394d3bca5382dbcf97dddb828b17974de3147aba8e9c76451debe7287a8c",
       "patch": "engine/crates-horizon-client-render-src-hud.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/src/game/commands.rs",
+      "before_sha256": "af8cc9677353329e86897d7e1ea98dfc6d32b6a230df471f8ce76d801b95cf69",
+      "after_sha256": "ff1eeedaa2126c51eb8d3521cc995d034d50567fc5cb747ac2bde27a0817eb17",
+      "patch": "engine/crates-horizon-client-src-game-commands.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/src/game/scoreboard.rs",
+      "before_sha256": "76d0f18f777569c4b1e127e613e1e18a9c42253d07ba5c9d44f5d3f441ec4973",
+      "after_sha256": "e54232d01e477cf90c553a46caec7c9c209662f76da53e64617d051c032ca606",
+      "patch": "engine/crates-horizon-client-src-game-scoreboard.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/src/game/creatures.rs",
+      "before_sha256": "a5626e577012c4c761ffee45497e16faa4c83907444460a09c09c5dcbb53cbf3",
+      "after_sha256": "23cf0fc8a88d9005491789e1f982d51a5147eb428fe7c9234af1bc216468a4b7",
+      "patch": "engine/crates-horizon-client-src-game-creatures.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/src/entities.rs",
+      "before_sha256": "d02e44e34da0cdd8789c5e607025416357fcfd2f35ef0b2a2b3f821b12105315",
+      "after_sha256": "0b76ad5cbb58b5340b5d45d9e7d648d6468d850e259353434bf8d46663afe53a",
+      "patch": "engine/crates-horizon-client-src-entities.rs.patch"
     }
   ]
 }

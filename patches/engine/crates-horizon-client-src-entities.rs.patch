@@ -1,0 +1,185 @@
+--- a/crates/horizon-client/src/entities.rs
++++ b/crates/horizon-client/src/entities.rs
+@@ -427,13 +427,16 @@
+     /// The items whose cells could hold a box meeting `area`, in the order
+     /// they were added (vanilla lists a section's entities in the order they
+     /// entered it).
+-    fn near(&self, area: Aabb, out: &mut Vec<u32>) {
++    fn near(&self, area: Aabb, half_width: f64, height: f64, out: &mut Vec<u32>) {
+         out.clear();
+-        // An item's box reaches 0.125 sideways and 0.25 up from its position.
+         let (min, max) = (area.min_position(), area.max_position());
+         let (lo, hi) = (
+-            Self::cell(Vec3::new(min.x - 0.125, min.y - 0.25, min.z - 0.125)),
+-            Self::cell(Vec3::new(max.x + 0.125, max.y, max.z + 0.125)),
++            Self::cell(Vec3::new(
++                min.x - half_width,
++                min.y - height,
++                min.z - half_width,
++            )),
++            Self::cell(Vec3::new(max.x + half_width, max.y, max.z + half_width)),
+         );
+         for x in lo.0..=hi.0 {
+             for y in lo.1..=hi.1 {
+@@ -472,7 +475,7 @@
+     }
+     let area = items[i].bounds().inflate(Vec3::new(0.5, 0.0, 0.5));
+     let mut near = Vec::new();
+-    cells.near(area, &mut near);
++    cells.near(area, 0.125, 0.25, &mut near);
+     for j in near {
+         let j = j as usize;
+         if j == i
+@@ -662,13 +665,29 @@
+ /// it absorbs the orbs that `canMerge` within 0.5 blocks of its box,
+ /// adding their counts and keeping the smaller age.
+ pub fn merge_orbs(orbs: &mut Vec<ExperienceOrb>) {
++    let mut scanning = orbs.iter().filter(|orb| orb.ticks % 20 == 1);
++    if scanning.next().is_none() {
++        return;
++    }
++    // A handful of linear scans costs less than building a cell index.
++    let spatial = (orbs.len() >= 128 && scanning.take(7).count() == 7).then(|| {
++        let mut cells = ItemCells::default();
++        for (i, orb) in orbs.iter().enumerate() {
++            cells.add(i, orb.position);
++        }
++        cells
++    });
++    let mut nearby = Vec::new();
+     let mut removed = vec![false; orbs.len()];
+-    for i in 0..orbs.len() {
++    let orb_count = orbs.len();
++    for i in 0..orb_count {
+         if removed[i] || orbs[i].ticks % 20 != 1 {
+             continue;
+         }
+         let area = orbs[i].bounds().inflate(Vec3::new(0.5, 0.5, 0.5));
+-        for j in 0..orbs.len() {
++        // Index positions stay valid until retain below. Both paths visit the same
++        // possible matches in list order and use the exact original bounds and ID rule.
++        let mut absorb = |j: usize| {
+             if j != i
+                 && !removed[j]
+                 && orbs[j].can_merge(orbs[i].id, orbs[i].value)
+@@ -678,6 +697,12 @@
+                 orbs[i].age = orbs[i].age.min(orbs[j].age);
+                 removed[j] = true;
+             }
++        };
++        if let Some(cells) = &spatial {
++            cells.near(area, 0.25, 0.5, &mut nearby);
++            nearby.iter().for_each(|&j| absorb(j as usize));
++        } else {
++            (0..orb_count).for_each(absorb);
+         }
+     }
+     let mut removed = removed.into_iter();
+@@ -1683,3 +1708,107 @@
+         assert_eq!(bounced, 0.8 * 0.98);
+     }
+ }
++
++#[cfg(test)]
++mod server_orb_tests {
++    use super::*;
++
++    fn exhaustive_merge(orbs: &mut Vec<ExperienceOrb>) {
++        let mut removed = vec![false; orbs.len()];
++        for i in 0..orbs.len() {
++            if removed[i] || orbs[i].ticks % 20 != 1 {
++                continue;
++            }
++            let area = orbs[i].bounds().inflate(Vec3::new(0.5, 0.5, 0.5));
++            for j in 0..orbs.len() {
++                if j != i
++                    && !removed[j]
++                    && orbs[j].can_merge(orbs[i].id, orbs[i].value)
++                    && orbs[j].bounds().intersects(area)
++                {
++                    orbs[i].count += orbs[j].count;
++                    orbs[i].age = orbs[i].age.min(orbs[j].age);
++                    removed[j] = true;
++                }
++            }
++        }
++        let mut removed = removed.into_iter();
++        orbs.retain(|_| !removed.next().unwrap_or(false));
++    }
++
++    fn orb(id: u32, position: Vec3) -> ExperienceOrb {
++        ExperienceOrb {
++            id,
++            position,
++            previous: position,
++            velocity: Vec3::new(0.0, 0.0, 0.0),
++            value: 3,
++            age: 31,
++            on_ground: false,
++            count: 1,
++            ticks: 1,
++        }
++    }
++
++    fn state(orbs: &[ExperienceOrb]) -> Vec<(u32, u32, u32, u32)> {
++        orbs.iter()
++            .map(|o| (o.id, o.value, o.count, o.age))
++            .collect()
++    }
++
++    #[test]
++    fn indexed_and_small_scans_match_exhaustive_merges() {
++        for size in [0u32, 1, 17, 127, 128, 650] {
++            for spacing in [0.0, 0.48, 11.0] {
++                let mut orbs: Vec<_> = (0..size)
++                    .map(|i| {
++                        let id = (u32::MAX - 121).wrapping_add(i * 40 + i % 3);
++                        let mut o = orb(
++                            id,
++                            Vec3::new(
++                                f64::from(i % 19) * spacing - 3.01,
++                                65.0 + f64::from(i % 3) * 0.25,
++                                f64::from(i % 7) * spacing - 1.01,
++                            ),
++                        );
++                        o.age = (257 - i % 257) * 13;
++                        o.count = 1 + i % 4;
++                        o.value = if i % 5 == 0 { 1 } else { 3 };
++                        o.ticks = i % 3;
++                        o
++                    })
++                    .collect();
++                let mut expected = orbs.clone();
++                exhaustive_merge(&mut expected);
++                merge_orbs(&mut orbs);
++                assert_eq!(state(&orbs), state(&expected), "{size} orbs at {spacing}");
++            }
++        }
++    }
++
++    #[test]
++    fn strict_boundary_wrapped_ids_and_scan_timing() {
++        let p = Vec3::new(-0.125, 0.0, 0.0);
++        let mut initial: Vec<_> = (0..128)
++            .map(|i| orb(1000 + i, Vec3::new(100.0 + f64::from(i) * 3.0, 0.0, 0.0)))
++            .collect();
++        initial[0] = orb(u32::MAX - 19, p);
++        initial[1] = orb(20, Vec3::new(p.x + 1.0, 0.0, 0.0));
++        initial[2] = orb(60, Vec3::new(p.x - 0.999, 0.0, 0.0));
++        initial[2].age = 2;
++        let mut actual = initial.clone();
++        merge_orbs(&mut actual);
++        assert_eq!(
++            (actual[0].id, actual[0].age, actual[0].count),
++            (initial[0].id, 2, 2)
++        );
++        assert_eq!(actual[1].id, 20);
++        assert_eq!(actual.len(), 127);
++        for o in &mut initial {
++            o.ticks = 0;
++        }
++        let before = state(&initial);
++        merge_orbs(&mut initial);
++        assert_eq!(state(&initial), before);
++    }
++}
