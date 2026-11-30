@@ -30,16 +30,24 @@
      for j in near {
          let j = j as usize;
          if j == i
-@@ -662,13 +665,29 @@
+@@ -662,26 +665,75 @@
  /// it absorbs the orbs that `canMerge` within 0.5 blocks of its box,
  /// adding their counts and keeping the smaller age.
  pub fn merge_orbs(orbs: &mut Vec<ExperienceOrb>) {
 +    let mut scanning = orbs.iter().filter(|orb| orb.ticks % 20 == 1);
-+    if scanning.next().is_none() {
++    let Some(first) = scanning.next() else {
 +        return;
-+    }
-+    // A handful of linear scans costs less than building a cell index.
-+    let spatial = (orbs.len() >= 128 && scanning.take(7).count() == 7).then(|| {
++    };
++    // Sparse scan ticks and tightly packed piles gain nothing from a spatial index.
++    let spread_out = |orb: &ExperienceOrb| {
++        let p = orb.position;
++        (p.x - first.position.x).abs() > 2.0
++            || (p.y - first.position.y).abs() > 2.0
++            || (p.z - first.position.z).abs() > 2.0
++    };
++    let use_cells =
++        orbs.len() >= 128 && scanning.take(7).count() == 7 && orbs.iter().any(spread_out);
++    let spatial = use_cells.then(|| {
 +        let mut cells = ItemCells::default();
 +        for (i, orb) in orbs.iter().enumerate() {
 +            cells.add(i, orb.position);
@@ -56,26 +64,60 @@
          }
          let area = orbs[i].bounds().inflate(Vec3::new(0.5, 0.5, 0.5));
 -        for j in 0..orbs.len() {
-+        // Index positions stay valid until retain below. Both paths visit the same
-+        // possible matches in list order and use the exact original bounds and ID rule.
-+        let mut absorb = |j: usize| {
-             if j != i
-                 && !removed[j]
-                 && orbs[j].can_merge(orbs[i].id, orbs[i].value)
-@@ -678,6 +697,12 @@
-                 orbs[i].age = orbs[i].age.min(orbs[j].age);
-                 removed[j] = true;
-             }
-+        };
+-            if j != i
+-                && !removed[j]
+-                && orbs[j].can_merge(orbs[i].id, orbs[i].value)
+-                && orbs[j].bounds().intersects(area)
+-            {
+-                orbs[i].count += orbs[j].count;
+-                orbs[i].age = orbs[i].age.min(orbs[j].age);
+-                removed[j] = true;
+-            }
 +        if let Some(cells) = &spatial {
 +            cells.near(area, 0.25, 0.5, &mut nearby);
-+            nearby.iter().for_each(|&j| absorb(j as usize));
++            absorb_orbs(
++                orbs,
++                &mut removed,
++                i,
++                area,
++                nearby.iter().map(|&j| j as usize),
++            );
 +        } else {
-+            (0..orb_count).for_each(absorb);
++            absorb_orbs(orbs, &mut removed, i, area, 0..orb_count);
          }
      }
      let mut removed = removed.into_iter();
-@@ -1683,3 +1708,107 @@
+     orbs.retain(|_| !removed.next().unwrap_or(false));
++}
++
++// Indices remain valid until the final retain. Each search supplies candidates
++// in original list order, including candidates already absorbed by earlier orbs.
++fn absorb_orbs(
++    orbs: &mut [ExperienceOrb],
++    removed: &mut [bool],
++    i: usize,
++    area: Aabb,
++    candidates: impl Iterator<Item = usize>,
++) {
++    let orb = &orbs[i];
++    let (id, value, mut count, mut age) = (orb.id, orb.value, orb.count, orb.age);
++    for j in candidates {
++        if j != i
++            && !removed[j]
++            && orbs[j].can_merge(id, value)
++            && orbs[j].bounds().intersects(area)
++        {
++            count += orbs[j].count;
++            age = age.min(orbs[j].age);
++            removed[j] = true;
++        }
++    }
++    orbs[i].count = count;
++    orbs[i].age = age;
+ }
+ /// Player experience (Player.giveExperiencePoints / getXpNeededForNextLevel).
+ #[derive(Clone, Copy, Debug, Default)]
+@@ -1683,3 +1735,107 @@
          assert_eq!(bounced, 0.8 * 0.98);
      }
  }
