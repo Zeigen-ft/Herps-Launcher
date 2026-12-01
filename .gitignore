@@ -23,3 +23,13 @@ __pycache__/
 **/playerdata/*.dat*
 .env
 .env.*
+**/world/
+**/world_nether/
+**/world_the_end/
+**/saves/
+**/benchmarks/perf-*/
+**/usercache.json
+**/whitelist.json
+**/ops.json
+**/banned-ips.json
+**/banned-players.json

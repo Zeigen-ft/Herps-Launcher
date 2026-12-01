@@ -22,6 +22,11 @@ resources = ""
 # Loopback is local only. For private multiplayer use your host's Tailscale IP.
 bind = "127.0.0.1"
 port = 25565
+# Pre-filter player and marker selectors before resolving unrelated entity IDs.
+# Set false to use the baseline candidate discovery order and work.
+typed_selectors = true
+# Skip the rotation lookup when a selector has no pitch/yaw constraints.
+lazy_rotations = true
 """
 
 
@@ -85,15 +90,24 @@ def source_tree(offline):
     return tree
 
 
-def build(offline=False):
+def build(offline=False, *, bots=False):
     tree = source_tree(offline)
     cmd = ["cargo", "+" + LOCK["rust_toolchain"], "build", "--locked", "--release",
-           "--no-default-features", "--features", FEATURE, "-p", "horizon-client",
+           "--no-default-features", "--features", "horizon-client/" + FEATURE, "-p", "horizon-client",
            "--bin", "horizon-client"]
+    if bots:
+        cmd += ["-p", "horizon-bots", "--bin", "horizon-bots"]
     if offline:
         cmd.append("--offline")
-    subprocess.run(cmd, cwd=tree, check=True, env=os.environ | {
-        "CARGO_TARGET_DIR": str(TARGET), "HORIZON_VERSION": LOCK["horizon_version"]})
+    env = os.environ | {"CARGO_TARGET_DIR": str(TARGET), "HORIZON_VERSION": LOCK["horizon_version"]}
+    if os.name == "nt":
+        # Match the game's 16 MiB stack requirement on Windows MSVC.
+        if "CARGO_ENCODED_RUSTFLAGS" in env:
+            flags = env["CARGO_ENCODED_RUSTFLAGS"]
+            env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(filter(None, (flags, "-C", "link-arg=/STACK:16777216")))
+        else:
+            env["RUSTFLAGS"] = (env.get("RUSTFLAGS", "") + " -C link-arg=/STACK:16777216").strip()
+    subprocess.run(cmd, cwd=tree, check=True, env=env)
     return TARGET / "release" / ("horizon-client.exe" if os.name == "nt" else "horizon-client")
 
 
@@ -101,7 +115,11 @@ def launch(cfg, binary):
     data = cfg["data_dir"]
     cmd = [str(binary), "--resources", str(cfg["resources"]), "--game-dir", str(data),
            "--dedicated", "--nogui", "--world", cfg["world"], "--port", str(cfg["port"])]
-    env = os.environ | {"HERPS_PERF_BIND": cfg["bind"], "HORIZON_HOME": str(data)}
+    env = os.environ | {
+        "HERPS_PERF_BIND": cfg["bind"], "HORIZON_HOME": str(data),
+        "HERPS_PERF_TYPED_SELECTORS": str(int(cfg["typed_selectors"])),
+        "HERPS_PERF_LAZY_ROTATIONS": str(int(cfg["lazy_rotations"])),
+    }
     return cmd, env
 
 

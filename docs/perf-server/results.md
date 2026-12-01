@@ -10,3 +10,19 @@ The baseline is Herps-Launcher main at b292a48c279c2b718a5395fe5558f2ff83dcea30,
 | Physical-host gameplay / Tailscale join | Not run | Not run |
 
 Existing reports from other branches and player counts are not a matched baseline. Linux launcher configuration and invalid-input tests exercise tooling only. The connected smoke test requires a real prepared resource directory.
+
+## Phase 2 — datapack selector comparisons
+
+Two independent switches preserve the existing command filter and results. Exact player and marker selectors can filter data-defined entity types before resolving unrelated IDs. A second switch avoids yaw and pitch lookups when a command has no rotation constraints. The engine also reports `tick_functions` within `tick_mobs`. One includes the other when reading a native report.
+
+| Workload and metric | Before | After |
+| --- | ---: | ---: |
+| Type-ID comparison, median ns per ID — **sandbox, not representative** | 26.96 | 9.43 |
+| Three-client fixed-world benchmark, TPS / mean / P95 / P99 MSPT | Not run on owner's host | Not run on owner's host |
+| Physical Tailscale join and gameplay | Not run | Not run |
+
+The Linux x86_64 sandbox ran Rust 1.95.0 in optimized mode. Each sample compares 650 synthetic IDs for 500 passes, with 11 alternating samples per variant and identical asserted match counts. Only the normalized type comparison is timed. The result excludes selector traversal, networking, disk, renderer and server scheduling. It establishes neither gameplay acceptance nor an improvement in whole-server TPS. Reproduce with `python scripts/perf-server/micro.py`.
+
+The three-player gameplay report on the earlier optimized branch measured 19.42 TPS, 49.64 ms mean, 63.34 ms P95 and 34.32 ms/tick in functions. Its settings, build and workload differ from this profile. It is context for choosing the optimization, not either column of the comparison.
+
+Linux configuration, protocol framing, loopback status probe, native Rust predicate tests and checksum-locked source verification were exercised. Phase 1's hosted Windows assertion compared short and long spellings of a temp path; Phase 2 canonicalizes the expected path. The release entry-point test reaches the engine's EULA gate without assets. A real connected world smoke and the three-player benchmark require the owner's legally prepared resources. Run the commands in [DEPLOY.md](DEPLOY.md) on the server and paste the summarized table.

@@ -70,9 +70,11 @@ def wait_for(process, log, text, timeout):
 
 
 @contextmanager
-def server(cfg, binary, directory, properties=""):
+def server(cfg, binary, directory, properties="", setup=None):
     # Only fresh scratch directories may be managed or shut down by this harness.
     directory.mkdir()
+    if setup is not None:
+        setup(directory)
     token = "herps-smoke-" + uuid.uuid4().hex
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
@@ -122,10 +124,20 @@ def main():
     cfg = host.read_config(args)
     if not cfg["resources"].is_dir():
         raise ValueError("Set the prepared resources directory first")
-    binary = host.build(args.offline)
+    binary = host.build(args.offline, bots=True)
     with tempfile.TemporaryDirectory(prefix="herps-perf-smoke-") as tmp:
-        with server(cfg, binary, Path(tmp) / "host"):
-            print("PASS: connected to the expected Minecraft 26.3 server, loaded mods=0")
+        props = "online-mode=false\nview-distance=2\nsimulation-distance=2\ngamemode=creative\n"
+        with server(cfg, binary, Path(tmp) / "host", props) as (_, port, _log):
+            client = binary.with_name("horizon-bots" + binary.suffix)
+            bot_report = Path(tmp) / "client.json"
+            subprocess.run([str(client), "--server", f"127.0.0.1:{port}", "--bots", "1",
+                            "--behaviour", "stand", "--view-distance", "2", "--seconds", "8",
+                            "--report", str(bot_report)], stdout=subprocess.DEVNULL, timeout=150, check=True)
+            report = json.loads(bot_report.read_bytes())
+            if (report["joined"] != 1 or report["chunks"] < 1
+                    or any(bot["error"] for bot in report["per_bot"])):
+                raise RuntimeError("Smoke client did not complete login and receive terrain")
+            print("PASS: Minecraft 26.3 status, one client joined and received chunks, loaded mods=0")
 
 
 if __name__ == "__main__":

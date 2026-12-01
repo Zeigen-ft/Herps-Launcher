@@ -20,7 +20,7 @@ class ProfileTests(unittest.TestCase):
         self.args.bind = "100.64.0.8"
         cfg = host.read_config(self.args)
         cmd, env = host.launch(cfg, Path("engine"))
-        self.assertEqual(cfg["data_dir"], self.args.config.parent / "my world data")
+        self.assertEqual(cfg["data_dir"], self.args.config.parent.resolve() / "my world data")
         self.assertEqual(self.args.config.read_text(), text)
         self.assertEqual(env["HERPS_PERF_BIND"], self.args.bind)
         self.assertEqual(cmd[cmd.index("--world") + 1], "world")
@@ -32,6 +32,35 @@ class ProfileTests(unittest.TestCase):
                 self.args.config.write_text(line)
                 with self.assertRaises(ValueError):
                     host.read_config(self.args)
+
+    def test_optimization_toggles_reach_engine(self):
+        self.args.config.write_text("typed_selectors=false\nlazy_rotations=true\n")
+        cfg = host.read_config(self.args)
+        _, env = host.launch(cfg, Path("engine"))
+        self.assertEqual(env["HERPS_PERF_TYPED_SELECTORS"], "0")
+        self.assertEqual(env["HERPS_PERF_LAZY_ROTATIONS"], "1")
+
+    def test_probe_checks_actual_wire_status(self):
+        import socket
+        from threading import Thread
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen(1)
+            listener.settimeout(3)
+            def respond():
+                with listener.accept()[0] as conn, conn.makefile("rb") as stream:
+                    stream.read(smoke.read_int(stream))
+                    request = stream.read(2)
+                    if request == b"\x01\x00":
+                        data = b'{"version":{"name":"26.3"},"description":"local-test"}'
+                        body = b"\0" + smoke.varint(len(data)) + data
+                        conn.sendall(smoke.varint(len(body)) + body)
+            worker = Thread(target=respond)
+            worker.start()
+            try:
+                self.assertEqual(smoke.status(listener.getsockname()[1])["description"], "local-test")
+            finally:
+                worker.join(4)
 
     def test_status_framing(self):
         from io import BytesIO

@@ -28,4 +28,30 @@ To update, stop the server, record `git rev-parse HEAD`, back up the data, run `
 
 ## Verify a connection
 
-After reviewing the EULA, run `python scripts/perf-server/smoke.py --accept-eula` (use `python3` on Linux). It creates a disposable loopback host, connects over the actual Minecraft status protocol, verifies its unique MOTD and version, and checks the engine's mod inventory. It shuts down that process and cleans up its temporary world. This is a status connection; manual gameplay and Tailscale reachability need a real client.
+After reviewing the EULA, run `python scripts/perf-server/smoke.py --accept-eula` (use `python3` on Linux). It creates a disposable loopback host, connects over the actual Minecraft status protocol, verifies its unique MOTD and version, and checks the engine's mod inventory. It shuts down that process and cleans up its temporary world. Manual gameplay and Tailscale reachability need a real client.
+
+## Performance controls
+
+Both switches default to `true`. To use the unoptimized baseline, set both false in the config, stop and restart the host. Change either one independently to isolate its effect. An older config without these keys uses the defaults. These switches affect CPU work on the host. They do not change player visibility, distance settings, lighting rules or wire protocol.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| typed_selectors | true | Narrow candidate discovery for exact player and marker types before resolving entity IDs. Selectors with scoreboard, team, NBT, or predicate side effects retain the full traversal. |
+| lazy_rotations | true | Skip reading an entity's yaw and pitch when a selector has neither rotation constraint. |
+
+## Benchmark on your server
+
+Stop other workloads you can spare. Use the same committed source, machine, power mode and prepared resources for both arms. Review the Minecraft EULA. In the repo run:
+
+```sh
+python3 scripts/perf-server/benchmark.py --accept-eula
+python3 scripts/perf-server/benchmark.py --accept-eula --after-first
+```
+
+Use `python` on Windows. Optional flags include `--config PATH`, `--seconds 60`, `--output PATH` and `--offline` after caching dependencies. The script builds the release engine and its matching Horizon bot client. Each arm starts a **new loopback world** with fixed seed 12345, view distance 8, simulation distance 6 and three standing clients. Only the isolated benchmark and smoke hosts use offline test identities. The benchmark creates 64 tagged armor stands and a marker near a connected player. A small vanilla tick function runs eight identical player/marker queries per tick. The harness checks the fixture, warms up for ten seconds, captures the engine's report, verifies the connected count, and stops its own processes. Gameplay changes from the fixture stay in these new worlds.
+
+Before turns both switches off. After turns both on. Raw reports and worlds stay in fresh subdirectories under the displayed output path, by default next to the config in `benchmarks/`. Paste only the printed table with the commit and host description. Lower median or tail tick times are better; the 20 TPS target allows 50 ms per tick. Compare mean and P95/P99 MSPT, `tick_functions` and ticks over 50 ms across repeats in both orders. Similar TPS at the 20 TPS cap can conceal CPU headroom. The bots share the server CPU. This is a fixed synthetic workload, not a physical multiplayer acceptance test.
+
+For a quick CPU-only check without Minecraft assets, run `python scripts/perf-server/micro.py`. This measures just normalized type-ID comparison (ns per comparison) with the same Rust routine as the optimized server. Keep those numbers separate from whole-server MSPT.
+
+The smoke test also makes one real loopback play-protocol login with the pinned bot and requires at least one received terrain chunk. It needs the prepared resources even if the configuration tests passed.

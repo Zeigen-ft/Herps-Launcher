@@ -1,12 +1,63 @@
 --- /dev/null
 +++ b/crates/horizon-client/src/game/perf_server.rs
-@@ -0,0 +1,22 @@
+@@ -0,0 +1,179 @@
 +//! Dedicated-only settings for the mod-free performance profile.
 +use std::net::IpAddr;
 +
 +/// A malformed override must fail startup rather than select the wildcard interface.
 +pub(super) fn bind(value: &str) -> Result<IpAddr, std::net::AddrParseError> {
 +    value.parse()
++}
++
++#[derive(Clone, Copy)]
++pub(super) struct Options {
++    pub(super) typed_selectors: bool,
++    pub(super) lazy_rotations: bool,
++}
++
++static OPTIONS: std::sync::OnceLock<Options> = std::sync::OnceLock::new();
++
++pub(super) fn configure() -> Result<(), String> {
++    let toggle = |name: &str| match std::env::var(name).as_deref() {
++        Ok("1") | Err(std::env::VarError::NotPresent) => Ok(true),
++        Ok("0") => Ok(false),
++        _ => Err(format!("{name} must be 0 or 1")),
++    };
++    let options = Options {
++        typed_selectors: toggle("HERPS_PERF_TYPED_SELECTORS")?,
++        lazy_rotations: toggle("HERPS_PERF_LAZY_ROTATIONS")?,
++    };
++    OPTIONS
++        .set(options)
++        .map_err(|_| "performance profile already configured".into())
++}
++
++pub(super) fn options() -> Options {
++    *OPTIONS
++        .get()
++        .expect("dedicated preflight initialized options")
++}
++
++/// Only these concrete types have no possible matches in the fixed-type
++/// item, vehicle, projectile and decoration lists.
++pub(super) fn narrow_type(types: &[(String, bool)], has_side_effects: bool) -> Option<&str> {
++    if has_side_effects {
++        return None;
++    }
++    types.iter().find_map(|(id, negated)| {
++        (!negated && matches!(id.as_str(), "minecraft:player" | "minecraft:marker"))
++            .then_some(id.as_str())
++    })
++}
++
++/// Equivalent to normalize(kind) == wanted, without allocating a String.
++/// wanted always has the minecraft namespace.
++pub(super) fn kind_matches(kind: &str, wanted: &str) -> bool {
++    match kind.split_once(':') {
++        Some(("", path)) => wanted.strip_prefix("minecraft:") == Some(path),
++        Some(_) => kind == wanted,
++        None => wanted.strip_prefix("minecraft:") == Some(kind),
++    }
 +}
 +
 +#[cfg(test)]
@@ -21,5 +72,111 @@
 +        for invalid in ["", "tailscale", "127.0.0.1:25565"] {
 +            assert!(bind(invalid).is_err());
 +        }
++    }
++
++    #[test]
++    fn prefilter_keeps_type_overrides_negations_and_stateful_selectors_on_full_path() {
++        for (id, negated, side_effects, expected) in [
++            ("minecraft:player", false, false, true),
++            ("minecraft:marker", false, false, true),
++            ("minecraft:marker", true, false, false),
++            ("minecraft:marker", false, true, false),
++            ("#custom:targets", false, false, false),
++            ("custom:player", false, false, false),
++        ] {
++            assert_eq!(
++                narrow_type(&[(id.into(), negated)], side_effects).is_some(),
++                expected
++            );
++        }
++    }
++
++    #[test]
++    fn normalized_filter_preserves_order_and_custom_namespaces() {
++        let kinds = [
++            "player",
++            "minecraft:player",
++            "zombie",
++            ":player",
++            "example:player",
++            "minecraft:marker",
++        ];
++        for want in ["minecraft:player", "minecraft:marker"] {
++            let actual: Vec<_> = kinds
++                .iter()
++                .enumerate()
++                .filter(|(_, kind)| kind_matches(kind, want))
++                .map(|(i, _)| i)
++                .collect();
++            let expected: Vec<_> = kinds
++                .iter()
++                .enumerate()
++                .filter(|(_, kind)| {
++                    let normalized = match kind.split_once(':') {
++                        Some(("", path)) => format!("minecraft:{path}"),
++                        Some(_) => kind.to_string(),
++                        None => format!("minecraft:{kind}"),
++                    };
++                    normalized == want
++                })
++                .map(|(i, _)| i)
++                .collect();
++            assert_eq!(actual, expected);
++        }
++    }
++
++    /// Isolated cost of the old and new type-ID comparisons. This deliberately
++    /// excludes networking, entity lookup, tick scheduling and game resources.
++    #[test]
++    #[ignore = "manual microbenchmark; never run in CI"]
++    fn measure_type_comparisons() {
++        use std::hint::black_box;
++        use std::time::Instant;
++        let kinds: Vec<_> = (0..650)
++            .map(|i| {
++                match i % 6 {
++                    0 => "minecraft:zombie",
++                    1 => "minecraft:marker",
++                    2 => "player",
++                    3 => "custom:marker",
++                    4 => ":marker",
++                    _ => "minecraft:sheep",
++                }
++                .to_owned()
++            })
++            .collect();
++        let before = |kind: &str, want: &str| {
++            let normalized = match kind.split_once(':') {
++                Some(("", path)) => format!("minecraft:{path}"),
++                Some(_) => kind.to_owned(),
++                None => format!("minecraft:{kind}"),
++            };
++            normalized == want
++        };
++        let mut timings = [Vec::new(), Vec::new()];
++        for run in 0..11 {
++            for variant in [run % 2, 1 - run % 2] {
++                let matches: fn(&str, &str) -> bool =
++                    if variant == 0 { before } else { kind_matches };
++                let start = Instant::now();
++                let mut found = 0usize;
++                for _ in 0..500 {
++                    for kind in &kinds {
++                        found +=
++                            usize::from(matches(black_box(kind), black_box("minecraft:marker")));
++                    }
++                }
++                assert_eq!(black_box(found), 217 * 500);
++                timings[variant]
++                    .push(start.elapsed().as_nanos() as f64 / (500.0 * kinds.len() as f64));
++            }
++        }
++        for values in &mut timings {
++            values.sort_by(f64::total_cmp);
++        }
++        println!(
++            "Median ns/type comparison (650 IDs, 500 passes, 11 samples): before {:.2}, after {:.2}",
++            timings[0][5], timings[1][5]
++        );
 +    }
 +}
