@@ -79,8 +79,9 @@ def server(cfg, binary, directory, properties="", setup=None):
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
+    # The engine defaults to an empty active whitelist. Admit the local test clients.
     (directory / "server.properties").write_text(
-        f"motd={token}\nserver-ip=127.0.0.1\nserver-port={port}\n" + properties, encoding="ascii")
+        f"motd={token}\nserver-ip=127.0.0.1\nserver-port={port}\nwhite-list=false\n" + properties, encoding="ascii")
     (directory / "eula.txt").write_text("eula=true\n", encoding="ascii")
     cfg = cfg | {"data_dir": directory, "world": "world", "bind": "127.0.0.1", "port": port}
     cmd, env = host.launch(cfg, binary)

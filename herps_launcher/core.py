@@ -578,7 +578,7 @@ def build_native(launcher: Launcher, source: Path, trusted=False, progress=lambd
                     if child.wait():
                         raise ValueError(f"Native build failed; see {log_path}")
             tool_root = launcher.state / "mixins" / next(iter(revisions))
-            run([cargo, "+" + RUST, "install", "--locked", "--git", "https://github.com/horizon-rust/horizon-mixins", "--rev", next(iter(revisions)),
+            run([cargo, "+" + RUST, "install", "--locked", "--git", "https://github.com/reservedbytes/horizon-mixins", "--rev", next(iter(revisions)),
                  "--root", tool_root, "horizon-mixins-cli"])
             incoming = work / "mods"
             for mod in mods:

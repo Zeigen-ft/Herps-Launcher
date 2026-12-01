@@ -47,3 +47,14 @@ The preceding Windows CI release process built successfully and reached the nati
 | Measurement | Before | After |
 | --- | --- | --- |
 | Three-client TPS, mean and tail MSPT on the owner's hardware | Awaiting host run | Awaiting host run |
+
+## Phase 5 — prepare for Windows host testing
+
+The Linux and Windows performance jobs passed the source-built release and native EULA gate checks. The macOS desktop jobs passed. The Windows desktop job stopped while fetching the mixin tool from the old GitHub URL. The contributor fork contains the [exact GitHub-verified upstream merge](https://github.com/reservedbytes/horizon-mixins/commit/4342a0bfbe71d4d14185528d64e496d6022f16a1) in its published history. The desktop launcher now fetches from that fork with the same revision pin and locked dependencies. [Performance CI](https://github.com/Zeigen-ft/Herps-Launcher/actions/runs/46574306855) · [Windows desktop failure](https://github.com/Zeigen-ft/Herps-Launcher/actions/runs/46574306890/job/142392853831)
+
+The shared smoke and benchmark harness explicitly disables the engine's default empty whitelist in its fresh loopback worlds so the test clients can join.
+
+| Owner's Windows host | Before | After |
+| --- | --- | --- |
+| Three-client TPS, mean / P95 / P99 MSPT, tick functions and ticks over 50 ms | Awaiting host run | Awaiting host run |
+| Loopback smoke and authenticated Tailscale gameplay | Awaiting host run | Awaiting host run |

@@ -2,6 +2,7 @@ import argparse
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import profile as host
 import smoke
@@ -61,6 +62,29 @@ class ProfileTests(unittest.TestCase):
                 self.assertEqual(smoke.status(listener.getsockname()[1])["description"], "local-test")
             finally:
                 worker.join(4)
+
+    def test_disposable_host_admits_bots_on_loopback(self):
+        cfg = host.read_config(self.args) | {"bind": "100.64.0.8"}
+        directory = self.args.config.parent / "disposable"
+        with (
+            patch.object(smoke.subprocess, "Popen") as popen,
+            patch.object(smoke, "wait_for"),
+            patch.object(smoke, "status") as status,
+        ):
+            popen.return_value.poll.return_value = 0
+            popen.return_value.returncode = 0
+
+            def respond(_port):
+                motd = (directory / "server.properties").read_text().splitlines()[0].removeprefix("motd=")
+                return {"description": motd, "version": {"name": "26.3"}}
+
+            status.side_effect = respond
+            with smoke.server(cfg, Path("engine"), directory, "online-mode=false\n"):
+                properties = (directory / "server.properties").read_text().splitlines()
+                self.assertIn("white-list=false", properties)
+                self.assertIn("online-mode=false", properties)
+                self.assertEqual(popen.call_args.kwargs["env"]["HERPS_PERF_BIND"], "127.0.0.1")
+        self.assertFalse(cfg["data_dir"].exists())
 
     def test_status_framing(self):
         from io import BytesIO
