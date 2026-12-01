@@ -26,3 +26,16 @@ The Linux x86_64 sandbox ran Rust 1.95.0 in optimized mode. Each sample compares
 The three-player gameplay report on the earlier optimized branch measured 19.42 TPS, 49.64 ms mean, 63.34 ms P95 and 34.32 ms/tick in functions. Its settings, build and workload differ from this profile. It is context for choosing the optimization, not either column of the comparison.
 
 Linux configuration, protocol framing, loopback status probe, native Rust predicate tests and checksum-locked source verification were exercised. Phase 1's hosted Windows assertion compared short and long spellings of a temp path; Phase 2 canonicalizes the expected path. The release entry-point test reaches the engine's EULA gate without assets. A real connected world smoke and the three-player benchmark require the owner's legally prepared resources. Run the commands in [DEPLOY.md](DEPLOY.md) on the server and paste the summarized table.
+
+## Phase 3 — Windows reinstall verification
+
+Phase 2's native Linux release passed the EULA-gate test. Windows passed Rust formatting, Clippy, the native selector tests and configuration entry-point checks. [Performance server CI](https://github.com/Zeigen-ft/Herps-Launcher/actions/runs/46570632340)
+
+The Phase 1 Windows packaging evidence shows that setup, installed launcher workflows, replacement, the first uninstall and the reinstalled smoke all succeeded. Inno Setup assigned the reinstall `unins001.exe`. The verifier then tried the old `unins000.exe` path and stopped. The verifier now reads the currently registered uninstaller, validates its location inside the disposable install, and checks shortcuts and data hashes after both uninstalls. A portable regression covers a stale numbered executable, a missing file, an external path and unexpected arguments. The benchmark fixture also declares the pinned engine's minimum and maximum datapack format, both 121. [Installer run](https://github.com/Zeigen-ft/Herps-Launcher/actions/runs/46567387844)
+
+| Host verification | Before | After |
+| --- | --- | --- |
+| Three-client TPS and MSPT on the owner's server | Awaiting host run | Awaiting host run |
+| Physical multiplayer over Tailscale | Not run | Not run |
+
+No engine optimization changed in Phase 3. The selector timing in Phase 2 still describes only the isolated sandbox comparison.

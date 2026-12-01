@@ -14,7 +14,7 @@ from smoke import arguments, server, status, wait_for
 def workload(directory):
     pack = directory / "world/datapacks/herps_perf"
     files = {
-        "pack.mcmeta": json.dumps({"pack": {"pack_format": 121, "description": "Local selector benchmark"}}),
+        "pack.mcmeta": json.dumps({"pack": {"min_format": 121, "max_format": 121, "description": "Local selector benchmark"}}),
         "data/minecraft/tags/function/tick.json": '{"values":["herps_perf:tick"]}',
         "data/herps_perf/function/tick.mcfunction": "\n".join([
             "execute if entity @a if entity @e[type=minecraft:marker,tag=bench] run scoreboard players add #hits hp 1"
