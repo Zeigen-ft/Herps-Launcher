@@ -9,3 +9,27 @@ __pycache__/
 *.keystore
 *.jks
 .DS_Store
+
+# Private performance-server state and measurements
+/.perf-server/
+**/server.properties
+**/eula.txt
+**/logs/
+*.log
+**/reports/perf-*.json
+**/reports/perf-*.txt
+**/level.dat*
+**/region/*.mca
+**/playerdata/*.dat*
+.env
+.env.*
+**/world/
+**/world_nether/
+**/world_the_end/
+**/saves/
+**/benchmarks/perf-*/
+**/usercache.json
+**/whitelist.json
+**/ops.json
+**/banned-ips.json
+**/banned-players.json

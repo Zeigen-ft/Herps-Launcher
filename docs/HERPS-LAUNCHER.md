@@ -59,6 +59,8 @@ Settings edit window resolution and render distance while preserving other optio
 
 Multiplayer displays local Tailscale status, stores favorites, and launches the game with the existing `--server` / `--name` options for private player names. The launcher requires a Tailscale IPv4 in `100.64.0.0/10` and a nonzero port. Connect Tailscale on both machines and grant peer access there. Windows hosting opens the existing Herspers host console. macOS uses a small native helper sharing the **unchanged** `packaging/private_server.rs` implementation and server directory policy. It retains the existing private-server configuration, EULA consent, backups, tailnet-only bind, and console shutdown behavior. Type **stop** in the hosting console to save and shut down. Existing singleplayer worlds are separate from the host's server folder.
 
+On Windows, **Host performance server** can also open a previously built [performance server](perf-server/DEPLOY.md#host-from-herps-launcher-on-windows) with a configured server world.
+
 ## Develop and package
 
 Use the existing checkout in this isolated cloud task; do not create a worktree unless explicitly requested.

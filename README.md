@@ -89,3 +89,5 @@ separate; no Bedrock binaries are in this release set.
 
 This project is unofficial and is not endorsed by Mojang, Microsoft, Horizon's
 maintainers or third-party mod authors.
+
+For the dedicated, mod-free Rust performance profile, see the [server deployment and benchmark guide](docs/perf-server/DEPLOY.md).

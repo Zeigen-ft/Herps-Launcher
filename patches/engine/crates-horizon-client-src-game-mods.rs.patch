@@ -1,0 +1,19 @@
+--- a/crates/horizon-client/src/game/mods.rs
++++ b/crates/horizon-client/src/game/mods.rs
+@@ -188,6 +188,16 @@
+ /// (docs/modpacks.md): their blocks, items, data and assets. Read once at
+ /// start, before the resources load; a mod whose content is refused is left
+ /// out here and its row on the Mods page says why.
++#[cfg(feature = "herps-performance-server")]
++pub(super) fn content_root(
++    root: &std::path::Path,
++    _enabled: &std::collections::BTreeSet<String>,
++    _dev: &[std::path::PathBuf],
++) -> std::path::PathBuf {
++    root.to_owned()
++}
++
++#[cfg(not(feature = "herps-performance-server"))]
+ pub(super) fn content_root(
+     root: &std::path::Path,
+     enabled: &std::collections::BTreeSet<String>,

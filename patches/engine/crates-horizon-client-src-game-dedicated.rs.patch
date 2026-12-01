@@ -1,0 +1,34 @@
+--- a/crates/horizon-client/src/game/dedicated.rs
++++ b/crates/horizon-client/src/game/dedicated.rs
+@@ -324,6 +324,14 @@
+         horizon_client::command::vanilla::set_horizon_commands(true);
+     }
+     props.store(&settings)?;
++    #[cfg(feature = "herps-performance-server")]
++    let props = {
++        let mut props = props;
++        super::perf_server::configure()?;
++        let bind = super::perf_server::bind(&std::env::var("HERPS_PERF_BIND")?)?;
++        props.server_ip = bind.to_string();
++        props
++    };
+     let eula_file = PathBuf::from("eula.txt");
+     let agreed = match eula::agreed(&eula_file) {
+         Ok(a) => a,
+@@ -620,6 +628,16 @@
+         // This thread ticks the server (MinecraftServer.spin's priority).
+         horizon_threads::favour_current();
+         self.join_world_rest()?;
++        #[cfg(feature = "herps-performance-server")]
++        {
++            let mut linked = Vec::new();
++            self.native_mods(&mut linked);
++            if !linked.is_empty() || self.mods.running() {
++                return Err("performance profile requires a mod-free engine".into());
++            }
++            log("INFO", "Herps performance server: loaded mods=0 (content loader bypassed, code runtime excluded, linked registry empty)");
++        }
++
+         let Setup {
+             props,
+             universe,
