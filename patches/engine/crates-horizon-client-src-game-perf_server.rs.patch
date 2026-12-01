@@ -1,0 +1,25 @@
+--- /dev/null
++++ b/crates/horizon-client/src/game/perf_server.rs
+@@ -0,0 +1,22 @@
++//! Dedicated-only settings for the mod-free performance profile.
++use std::net::IpAddr;
++
++/// A malformed override must fail startup rather than select the wildcard interface.
++pub(super) fn bind(value: &str) -> Result<IpAddr, std::net::AddrParseError> {
++    value.parse()
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn accepts_loopback_and_tailnet_bindings_and_rejects_malformed_values() {
++        for ip in ["127.0.0.1", "100.64.1.2", "::1", "fd7a:115c:a1e0::1"] {
++            assert_eq!(bind(ip).unwrap().to_string(), ip);
++        }
++        for invalid in ["", "tailscale", "127.0.0.1:25565"] {
++            assert!(bind(invalid).is_err());
++        }
++    }
++}

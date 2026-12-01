@@ -1,0 +1,51 @@
+name: Performance server checks
+on:
+  pull_request:
+    paths: ['scripts/perf-server/**', 'patches/**', 'Cargo.lock', 'rust-toolchain.toml', 'upstream.lock.json', 'tools/*upstream.py', '.github/workflows/perf-server.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
+    env:
+      QT_QPA_PLATFORM: offscreen
+      CARGO_TARGET_DIR: ${{ github.workspace }}/.cache/perf-check-target
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      HORIZON_VERSION: '0.7.6'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare pinned source and tools
+        shell: bash
+        run: |
+          rustup show active-toolchain
+          tree=$(python tools/prepare_upstream.py | tr -d '\r')
+          echo "ENGINE=$tree" >> "$GITHUB_ENV"
+      - name: Check formatting, Clippy and native tests
+        shell: bash
+        run: |
+          cd "$ENGINE"
+          rustfmt --edition 2024 --check crates/horizon-client/src/game/perf_server.rs
+          cargo clippy --locked -p horizon-client --no-default-features --features herps-performance-server --bin horizon-client
+          cargo test --locked -p horizon-client --no-default-features --features herps-performance-server --bin horizon-client game::perf_server::tests
+      - name: Test both launch entry points
+        shell: pwsh
+        run: |
+          python scripts/perf-server/test_profile.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./scripts/perf-server/run.ps1 init --config .cache/ps-test/config.toml
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          bash scripts/perf-server/run.sh init --config .cache/sh-test/config.toml
+          exit $LASTEXITCODE

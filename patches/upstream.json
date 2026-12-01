@@ -40,7 +40,7 @@
     {
       "path": "crates/horizon-client/src/game.rs",
       "before_sha256": "de63b396454bbd394d4f3ca72fe0a54b83e3c0171cab6aca73b94bcd9c0de1bf",
-      "after_sha256": "9d63b877ee732d75a22e317b516aa69f4869e0f28585254ecb44269b4b9eb17e",
+      "after_sha256": "4de738897e6d85ca52f09b981d33e87f8ad007b53c33bf8f46aaeb657b2e4d8c",
       "patch": "engine/crates-horizon-client-src-game.rs.patch"
     },
     {
@@ -120,6 +120,36 @@
       "before_sha256": "0fcca49d533dcc39777140f52aeaeb373543b6c5cdb55b5c9aeb82591a8537a2",
       "after_sha256": "18c0b8f8cca9cff45280ed9460bb4831d07caf026c737323e159760db9364926",
       "patch": "engine/crates-horizon-shaders-src-translate-mod.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/Cargo.toml",
+      "before_sha256": "bc06db69dae3b48f4d6702cfc52a43b2ef2b8bec3aeb43108aff5f72e319d48f",
+      "after_sha256": "6089353e57541cfe2838d84e5661439bbb1d0bb06aecb914017f88f9c996f357",
+      "patch": "engine/crates-horizon-client-Cargo.toml.patch"
+    },
+    {
+      "path": "crates/horizon-client/src/main.rs",
+      "before_sha256": "0e99f559531efe8e7f67e79967a42ab2da168ee8073dbae32f0df4b5bafa6da0",
+      "after_sha256": "fc0359ec2c5d434d0d4774a538ac24e79aea851499df15fd1cbd51f3b72b6fda",
+      "patch": "engine/crates-horizon-client-src-main.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/src/game/dedicated.rs",
+      "before_sha256": "1092e280fda7a46d1ee614d8bc176662d3577b101faf7631dbbdeb96cd272de3",
+      "after_sha256": "709c7112f2e364bdb975181c160390fe4fa774d5dfc87dc5e8fbaadebf95d5de",
+      "patch": "engine/crates-horizon-client-src-game-dedicated.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/src/game/mods.rs",
+      "before_sha256": "e3742364258cf9998fcfb54dd738c7490bbe1f338f9651f4a613139950e0632d",
+      "after_sha256": "edb8813fc581b491c995492eaac3f80e38bf0562aee69b38d320564237b787e1",
+      "patch": "engine/crates-horizon-client-src-game-mods.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/src/game/perf_server.rs",
+      "before_sha256": null,
+      "after_sha256": "a63c868685030162fe61854d90cc83db0ad4ac887aa08998eeaa619584387d9c",
+      "patch": "engine/crates-horizon-client-src-game-perf_server.rs.patch"
     }
   ]
 }

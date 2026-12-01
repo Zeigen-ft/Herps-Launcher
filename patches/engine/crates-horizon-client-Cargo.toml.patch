@@ -1,0 +1,10 @@
+--- a/crates/horizon-client/Cargo.toml
++++ b/crates/horizon-client/Cargo.toml
+@@ -96,6 +96,7 @@
+ winresource = "0.1"
+ 
+ [features]
++herps-performance-server = []
+ default = ["audio", "controllers"]
+ # Sound output. Without it (and `controllers`) the program links neither libasound nor libudev on
+ # Linux: the server build (`--no-default-features`, released as horizon-engine; docs/server.md).
