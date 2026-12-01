@@ -356,6 +356,11 @@ class Window(QMainWindow):
         self.button(row, "JOIN →", self.join)
         box.addLayout(row)
         self.button(box, "Open existing hosting console", self.host)
+        if platform.system() == "Windows":
+            row = QHBoxLayout()
+            self.button(row, "Host performance server", self.host_performance_server)
+            self.button(row, "Configure performance server…", self.configure_performance_server)
+            box.addLayout(row)
         box.addWidget(QLabel("Keep the hosting console open; type stop there to save the world.\nThe launcher does not change server authentication or existing server configuration."))
 
     def tail_result(self, result):
@@ -405,6 +410,36 @@ class Window(QMainWindow):
             atomic(script, ("#!/bin/bash\n" + shlex.join(args) + "\nresult=$?\nread -r -p 'Press Return to close this console. '\nexit \"$result\"\n").encode())
             script.chmod(0o700)
             subprocess.Popen(["/usr/bin/open", "-a", "Terminal", str(script)])
+
+    def configure_performance_server(self):
+        self.require_idle()
+        settings = self.launcher.config.get("performance_server", {})
+        default_checkout = Path.home() if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[1]
+        checkout = QFileDialog.getExistingDirectory(self, "Select your built Herps checkout",
+                                                    settings.get("checkout", str(default_checkout)))
+        if not checkout:
+            return False
+        world = QFileDialog.getExistingDirectory(self, "Select the world folder inside your server copy",
+                                                 settings.get("world", str(self.launcher.support / "servers")))
+        if not world:
+            return False
+        port, accepted = QInputDialog.getInt(self, "Performance server", "TCP port",
+                                              settings.get("port", 25565), 1, 65535)
+        if not accepted:
+            return False
+        self.launcher.set_performance_server(checkout, world, port)
+        self.statusBar().showMessage("Performance server settings saved.")
+        return True
+
+    def host_performance_server(self):
+        self.require_idle()
+        if not self.launcher.config.get("performance_server") and not self.configure_performance_server():
+            return
+        self.start_work(lambda _progress: self.launcher.launch_performance_server(), self.performance_server_started)
+
+    def performance_server_started(self, address):
+        self.address.setText(address)
+        self.statusBar().showMessage(f"Server console opened for {address}. Wait for Done before joining.")
 
     def settings_page(self):
         box = self.page("Settings", "Keep your game installation and data separate. Default profile reuses existing Herspers saves; new profiles start with their own game folders.")

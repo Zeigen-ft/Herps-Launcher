@@ -70,3 +70,7 @@ Each benchmark arm used a fresh loopback world, three standing bots, and a 60-se
 Tick-function time fell by 28% and 48%, respectively, and P95 and P99 improved in both orders. Mean tick time rose in the first run and fell in the repeat. Every arm held about 20 TPS without a tick over 50 ms. These measurements describe the fixed three-bot workload.
 
 At the benchmarked revision the Windows desktop job passed, including the native-mod compile and rollback check. The two macOS desktop jobs and the Linux and Windows performance jobs also passed. [Desktop CI](https://github.com/Zeigen-ft/Herps-Launcher/actions/runs/46615186934) · [Performance CI](https://github.com/Zeigen-ft/Herps-Launcher/actions/runs/46615186883)
+
+## Phase 7 — start the performance server from Windows Multiplayer
+
+The launcher remembers the built checkout, the selected server world, and its port. It opens the existing optimized executable in a separate console and uses this host's Tailscale IPv4 address. The owner's copied world was opened with the command-line entry point before the launcher change. The launch command and saved selections passed the offscreen Qt test with a fixture executable. A native Windows click-to-host trial remains pending.

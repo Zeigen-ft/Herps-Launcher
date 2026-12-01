@@ -9,9 +9,12 @@ import sys
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from herps_launcher.perf_server import PERF_TARGET, launch, release_binary
+
 FEATURE = "herps-performance-server"
 LOCK = json.loads((ROOT / "upstream.lock.json").read_text())
-TARGET = ROOT / ".cache" / "perf-target"
+TARGET = ROOT / PERF_TARGET
 CONFIG = """# Herps performance server for Minecraft 26.3. Relative paths start beside this file.
 # Keep your normal server and a backup. Use a new directory for your first test.
 data_dir = "data"
@@ -108,19 +111,7 @@ def build(offline=False, *, bots=False):
         else:
             env["RUSTFLAGS"] = (env.get("RUSTFLAGS", "") + " -C link-arg=/STACK:16777216").strip()
     subprocess.run(cmd, cwd=tree, check=True, env=env)
-    return TARGET / "release" / ("horizon-client.exe" if os.name == "nt" else "horizon-client")
-
-
-def launch(cfg, binary):
-    data = cfg["data_dir"]
-    cmd = [str(binary), "--resources", str(cfg["resources"]), "--game-dir", str(data),
-           "--dedicated", "--nogui", "--world", cfg["world"], "--port", str(cfg["port"])]
-    env = os.environ | {
-        "HERPS_PERF_BIND": cfg["bind"], "HORIZON_HOME": str(data),
-        "HERPS_PERF_TYPED_SELECTORS": str(int(cfg["typed_selectors"])),
-        "HERPS_PERF_LAZY_ROTATIONS": str(int(cfg["lazy_rotations"])),
-    }
-    return cmd, env
+    return release_binary(ROOT)
 
 
 def main():

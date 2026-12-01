@@ -26,6 +26,12 @@ Override those settings per launch with `--data-dir`, `--world`, `--resources`, 
 
 To update, stop the server, record `git rev-parse HEAD`, back up the data, run `git pull --ff-only` on the feature branch and start again. The scripts prepare the pinned source and let Cargo rebuild stale release artifacts. To roll back, stop the server, check out the recorded SHA with `git switch --detach SHA` and launch with the same config. Return with `git switch feature/herps-performance-server`. Use a backup copy if a world requires an older format.
 
+## Host from Herps Launcher on Windows
+
+With the release executable already built, open **Multiplayer → Host performance server** in a launcher built from this branch. On the first use, select the checkout where you built the server, the folder containing `level.dat` inside your backed-up server copy, and the TCP port. The launcher remembers those choices. Use **Configure performance server…** to change them.
+
+Start Tailscale and stop any server already using that world or port. The launcher opens the built executable in a separate console, binds to this PC's Tailscale IPv4 address, and uses the standard prepared Herps resources and the selected world's existing server settings. Both selector optimizations are enabled. Wait for `Done` before joining and type `stop` in the server console to save and exit. Build from the checkout again when updating the server executable.
+
 ## Verify a connection
 
 After reviewing the EULA, run `python scripts/perf-server/smoke.py --accept-eula` (use `python3` on Linux). It creates a disposable loopback host, connects over the actual Minecraft status protocol, verifies its unique MOTD and version, and checks the engine's mod inventory. It shuts down that process and cleans up its temporary world. Manual gameplay and Tailscale reachability need a real client.

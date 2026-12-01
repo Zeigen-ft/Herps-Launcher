@@ -6,7 +6,8 @@ import struct
 import tempfile
 import unittest
 
-from profile import ROOT, TARGET
+from profile import ROOT, release_binary
+from herps_launcher.perf_server import supports_private_bind
 
 
 class ReleaseEntrypoint(unittest.TestCase):
@@ -22,10 +23,11 @@ class ReleaseEntrypoint(unittest.TestCase):
             proc = subprocess.run([*cmd, "--offline", "--config", str(config)], cwd=directory,
                                   stdout=subprocess.PIPE, text=True, check=True)
             self.assertIn("You need to agree to the EULA", proc.stdout)
+            binary = release_binary(ROOT)
+            self.assertTrue(supports_private_bind(binary))
             if os.name == "nt":
                 # IMAGE_OPTIONAL_HEADER64.SizeOfStackReserve is at offset 72.
                 # This locally built server uses the MSVC runtime supplied with the build tools.
-                binary = TARGET / "release" / "horizon-client.exe"
                 with binary.open("rb") as exe:
                     self.assertEqual(exe.read(2), b"MZ")
                     exe.seek(0x3c)

@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 import platform
 import re
 import shutil
+import socket
 import stat
 import subprocess
 import sys
@@ -19,10 +20,13 @@ import uuid
 import zipfile
 from dataclasses import dataclass
 
+from . import perf_server
+
 REVISION = "7301f6fdd7f470b11317276e7a11b4dc615c137a"
 GAME = "26.3"
 RUST = "1.95.0"
 ID = re.compile(r"[a-z0-9_]{1,64}\Z")
+TAILNET_IPV4 = ipaddress.ip_network("100.64.0.0/10")
 
 
 def digest(path: Path) -> str:
@@ -243,7 +247,7 @@ def server_address(value: str) -> str:
     host, separator, port = value.strip().rpartition(":")
     if not separator or not 1 <= int(port) <= 65535:
         raise ValueError("Use a Tailscale IPv4 address and port, for example 100.80.12.34:25565")
-    if ipaddress.ip_address(host) not in ipaddress.ip_network("100.64.0.0/10"):
+    if ipaddress.ip_address(host) not in TAILNET_IPV4:
         raise ValueError("Use the host's Tailscale IPv4 address")
     return f"{host}:{int(port)}"
 
@@ -258,6 +262,7 @@ class Launcher:
             "installation": "", "profile": "default", "profiles": ["default"], "servers": [], "close_on_play": False,
         }
         self.child = None
+        self.performance_host = None
         self.log_stream = None
         self.session = None
         self.pending_file = self.state / "pending-session.json"
@@ -321,6 +326,55 @@ class Launcher:
         if not self.config["installation"]:
             raise ValueError("Select the Herspers Java installation in Settings")
         return Installation.inspect(Path(self.config["installation"]))
+
+    def _performance_server_paths(self, settings):
+        checkout = Path(settings["checkout"]).resolve()
+        binary = perf_server.release_binary(checkout)
+        if not (checkout / "scripts/perf-server/profile.py").is_file() or not binary.is_file():
+            raise ValueError("Select the Herps checkout where you built the performance server")
+        world = Path(settings["world"]).resolve()
+        safe_name(world.name)
+        if not (world / "level.dat").is_file() or not (world.parent / "server.properties").is_file():
+            raise ValueError("Select the world folder inside your server copy. It must contain level.dat, with server.properties one folder up.")
+        return binary, world
+
+    def set_performance_server(self, checkout, world, port):
+        settings = {"checkout": str(Path(checkout).resolve()), "world": str(Path(world).resolve()), "port": port}
+        self._performance_server_paths(settings)
+        self.config["performance_server"] = settings
+        self.save()
+
+    def launch_performance_server(self):
+        if platform.system() != "Windows":
+            raise ValueError("Hosting a prebuilt performance server from the launcher requires Windows")
+        if self.performance_host is not None and self.performance_host.poll() is None:
+            raise ValueError("The performance server is already running. Type stop in its console before starting it again.")
+        settings = self.config.get("performance_server")
+        if not settings:
+            raise ValueError("Configure the performance server before hosting")
+        binary, world = self._performance_server_paths(settings)
+        if not perf_server.supports_private_bind(binary):
+            raise ValueError("Build the Herps performance server in the selected checkout first")
+        resources = self.support / "resources" / GAME
+        if not resources.is_dir():
+            raise ValueError("Prepare the Herps 26.3 resources before hosting")
+        status = tailscale()
+        bind = next((ip for ip in status.get("ips") or () if ipaddress.ip_address(ip) in TAILNET_IPV4), None)
+        if not status["connected"] or bind is None:
+            raise ValueError("Connect Tailscale on this PC before hosting the performance server")
+        address = server_address(f"{bind}:{settings['port']}")
+        with socket.socket() as probe:
+            try:
+                probe.bind((bind, settings["port"]))
+            except OSError as error:
+                raise ValueError(f"Can't listen on {address}. Stop the other server or choose a free port.") from error
+        cmd, env = perf_server.launch({
+            "data_dir": world.parent, "world": world.name, "resources": resources,
+            "bind": bind, "port": settings["port"],
+        }, binary)
+        self.performance_host = subprocess.Popen(cmd, cwd=world.parent, env=env,
+                                                 creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
+        return address
 
     def mods(self):
         found = []

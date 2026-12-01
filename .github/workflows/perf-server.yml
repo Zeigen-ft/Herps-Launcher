@@ -1,7 +1,7 @@
 name: Performance server checks
 on:
   pull_request:
-    paths: ['scripts/perf-server/**', 'patches/**', 'Cargo.lock', 'rust-toolchain.toml', 'upstream.lock.json', 'tools/*upstream.py', '.github/workflows/perf-server.yml']
+    paths: ['scripts/perf-server/**', 'herps_launcher/perf_server.py', 'patches/**', 'Cargo.lock', 'rust-toolchain.toml', 'upstream.lock.json', 'tools/*upstream.py', '.github/workflows/perf-server.yml']
   workflow_dispatch:
 permissions:
   contents: read
