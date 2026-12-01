@@ -10,7 +10,7 @@ cd Herps-Launcher
 ./scripts/perf-server/run.sh
 ```
 
-On Windows use PowerShell in the checked-out repository. Substitute `.\scripts\perf-server\run.ps1` for the shell script in every command. The first run also generates the commented TOML config if you skip `init`. The engine checks the Minecraft EULA. After reviewing https://aka.ms/MinecraftEULA, set `eula=true` in the data directory's eula.txt if you agree. Run the same command again. Wait for `Done`. Type `stop` in the server console to save and exit.
+On Windows use x64 PowerShell in the checked-out repository with the MSVC x64 toolchain. The locally built server uses the Visual C++ x64 runtime installed alongside those build tools. Substitute `.\scripts\perf-server\run.ps1` for the shell script in every command. The first run also generates the commented TOML config if you skip `init`. The engine checks the Minecraft EULA. After reviewing https://aka.ms/MinecraftEULA, set `eula=true` in the data directory's eula.txt if you agree. Run the same command again. Wait for `Done`. Type `stop` in the server console to save and exit.
 
 The default config lives in `performance-server/config.toml` under the Herps support folder: `%LOCALAPPDATA%\Herspers Minecraft` on Windows, `~/Library/Application Support/Herspers Minecraft` on macOS, or `$XDG_DATA_HOME/Herspers Minecraft` (normally `~/.local/share/Herspers Minecraft`) on Linux. Use `--config PATH` to choose another location. Paths in the file are relative to its parent. Use single-quoted literal strings for Windows backslashes in TOML.
 

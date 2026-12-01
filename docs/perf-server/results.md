@@ -39,3 +39,11 @@ The Phase 1 Windows packaging evidence shows that setup, installed launcher work
 | Physical multiplayer over Tailscale | Not run | Not run |
 
 No engine optimization changed in Phase 3. The selector timing in Phase 2 still describes only the isolated sandbox comparison.
+
+## Phase 4 — source-built Windows verification
+
+The preceding Windows CI release process built successfully and reached the native EULA prompt. Its next assertion reused the portable installer's DLL policy and failed on the two Visual C++ runtime libraries. The source deployment requires the x64 MSVC build tools. Its test now inspects the 64-bit PE header directly to verify the required 16 MiB stack. Portable installer policy and server code are unchanged in this phase. The isolated header read also found 16,777,216 bytes on a cached reference Herps x64 engine. [Windows CI finding](https://github.com/Zeigen-ft/Herps-Launcher/actions/runs/46570632340/job/142380605740)
+
+| Measurement | Before | After |
+| --- | --- | --- |
+| Three-client TPS, mean and tail MSPT on the owner's hardware | Awaiting host run | Awaiting host run |
