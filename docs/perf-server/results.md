@@ -54,7 +54,19 @@ The Linux and Windows performance jobs passed the source-built release and nativ
 
 The shared smoke and benchmark harness explicitly disables the engine's default empty whitelist in its fresh loopback worlds so the test clients can join.
 
-| Owner's Windows host | Before | After |
-| --- | --- | --- |
-| Three-client TPS, mean / P95 / P99 MSPT, tick functions and ticks over 50 ms | Awaiting host run | Awaiting host run |
-| Loopback smoke and authenticated Tailscale gameplay | Awaiting host run | Awaiting host run |
+## Phase 6 — owner's Windows host verification
+
+On Windows AMD64 at `fd671bf62441e52886fa57258bf11af30132f496`, the disposable loopback smoke passed Minecraft 26.3 status, one bot login, terrain receipt, and zero loaded mods. A Horizon client joined a separate disposable world over Tailscale with `online-mode=false`, and the server saved players and worlds on shutdown. Block persistence across a restart remains unverified.
+
+Each benchmark arm used a fresh loopback world, three standing bots, and a 60-second measurement. Before disabled both optimizations and After enabled both. The host's CPU model and RAM were unreported.
+
+| Run order | Profile | TPS | Mean MSPT | P95 MSPT | P99 MSPT | Tick functions ms/tick | Ticks >50 ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before first | Before | 20.01 | 7.49 | 15.02 | 17.51 | 1.38 | 0 |
+| Before first | After | 20.01 | 8.15 | 14.69 | 16.65 | 0.99 | 0 |
+| After first | Before | 20.01 | 10.15 | 16.85 | 18.38 | 1.97 | 0 |
+| After first | After | 20.01 | 8.66 | 15.46 | 17.50 | 1.02 | 0 |
+
+Tick-function time fell by 28% and 48%, respectively, and P95 and P99 improved in both orders. Mean tick time rose in the first run and fell in the repeat. Every arm held about 20 TPS without a tick over 50 ms. These measurements describe the fixed three-bot workload.
+
+At the benchmarked revision the Windows desktop job passed, including the native-mod compile and rollback check. The two macOS desktop jobs and the Linux and Windows performance jobs also passed. [Desktop CI](https://github.com/Zeigen-ft/Herps-Launcher/actions/runs/46615186934) · [Performance CI](https://github.com/Zeigen-ft/Herps-Launcher/actions/runs/46615186883)
