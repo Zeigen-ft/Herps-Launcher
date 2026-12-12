@@ -39,7 +39,7 @@ class NativeSchematicTests(unittest.TestCase):
             self.assertEqual((directory / "guide.rs").read_bytes(),
                              (SOURCE / "guide.rs").read_text(encoding="utf-8").encode())
             self.assertEqual({p.name for p in directory.iterdir()},
-                             {"guide.rs", "chat.rs", "commands.rs", "keys.rs", "outlines.rs",
+                             {"guide.rs", "chat.rs", "commands.rs", "keys.rs", "outlines.rs", "models.rs", "hud.rs",
                               "reset.rs", "LICENSE.txt", "README.md", "horizon-mixin.toml"})
             launcher.set_enabled(mod, False)
             self.assertIsNone(launcher.native_binary())
@@ -69,10 +69,31 @@ class NativeSchematicTests(unittest.TestCase):
                     self.assertEqual(command[command.index("--game-dir") + 1], str(launcher.game))
                 self.assertEqual(launcher.command(clean=True)[0], str(install.binary("horizon-client")))
 
+    def test_download_matches_reviewed_sources_and_can_be_reinstalled(self):
+        name, data = package()
+        download = Path(__file__).resolve().parents[1] / "downloads" / name
+        self.assertEqual(download.read_bytes(), data)
+        with TemporaryDirectory() as temp:
+            launcher = Launcher(Path(temp))
+            launcher.add_profile("existing")
+            schematic = launcher.game / "schematics" / "existing.litematic"
+            schematic.parent.mkdir(parents=True, exist_ok=True)
+            schematic.write_bytes(b"owned fixture")
+            launcher.install_mod(download)
+            mod, = launcher.mods()
+            launcher.set_enabled(mod, True)
+            launcher.remove_mod(mod)
+            backup, = (launcher.state / "removed").glob("*.hnmod")
+            self.assertEqual(backup.read_bytes(), data)
+            launcher.install_mod(download)
+            current, = launcher.mods()
+            self.assertFalse(launcher.enabled(current))
+            self.assertEqual(schematic.read_bytes(), b"owned fixture")
+
     def test_build_preserves_an_unrelated_existing_file(self):
         with TemporaryDirectory() as temp:
             path = build(Path(temp))
-            self.assertEqual(inspect_mod(path).version, "0.3.0")
+            self.assertEqual(inspect_mod(path).version, "0.4.0")
             with self.assertRaises(FileExistsError):
                 path.write_bytes(b"unrelated file")
                 build(Path(temp))

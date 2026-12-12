@@ -1,6 +1,6 @@
 [mod]
 id = "herps_litematic"
-version = "0.3.0"
+version = "0.4.0"
 
 [compatibility]
 horizon_revision = "7301f6fdd7f470b11317276e7a11b4dc615c137a"
@@ -68,3 +68,24 @@ id = "close"
 target = "horizon_client::game::Game<'_>::close_world"
 kind = "HEAD"
 helper = "reset.rs"
+
+[[injection]]
+id = "models"
+target = "horizon_client::game::text_displays::Game<'_>::text_display_geometry"
+kind = "HEAD"
+helper = "models.rs"
+bindings = [
+    { name = "game", ty = "&crate::game::Game<'_>", value = "&*self" },
+    { name = "camera", ty = "glam::DVec3", value = "camera" },
+    { name = "out", ty = "&mut Vec<horizon_client::mesher::Vertex>", value = "&mut *normal" }
+]
+
+[[injection]]
+id = "hud"
+target = "horizon_client::game::native_hooks::Game<'_>::native_hud"
+kind = "HEAD"
+helper = "hud.rs"
+bindings = [
+    { name = "game", ty = "&crate::game::Game<'_>", value = "&*self" },
+    { name = "batch", ty = "&mut horizon_client::hud::HudBatch", value = "&mut *batch" }
+]

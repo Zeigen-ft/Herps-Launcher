@@ -1,8 +1,15 @@
-# Herps Litematica 0.3.0
+# Herps Litematica 0.4.0
 
 Native client mod for Herps Launcher and Minecraft Java 26.3. The guide reads
 schematics directly in single-player and multiplayer. No Fabric, MaLiLib,
-Java Mods add-on or server installation is required to view outlines.
+Java Mods add-on or server installation is required to view the preview.
+
+## Update from 0.3.0
+
+Close the game, select your current profile and open **Mods**. Select
+`herps_litematic 0.3.0` and choose **Remove to backup**. Import 0.4.0, enable
+it and **Rebuild native mods…** once. Keep the same source folder and
+schematics. The old and new packages share an ID.
 
 ## Install once per profile
 
@@ -23,28 +30,52 @@ Java Mods add-on or server installation is required to view outlines.
    `schematics` inside that directory. Copy a `.litematic` file there.
    Existing users can also reuse an already staged Herps region.
 5. Launch with **PLAY** or **JOIN** on that profile. Clean startup and direct
-   game shortcuts skip native mods. Press **M** in a world to show the guide
-   at your feet. Press **M** again to turn it off. Use **Page Up** and
-   **Page Down** for layers. No rebuild is needed when changing schematics.
+   game shortcuts skip native mods.
 
-## Commands
+## Controls
 
-Both `/schem` and `/lite` are local commands. Type `/schem` to check installation.
-The mod supersedes the built-in /lite handler while enabled.
+Press **M** to open or close the keyboard menu. Use arrows and Enter to
+choose **Load schematic**, then select a file. Backspace returns. This HUD
+does not pause gameplay. Use **End** to hide or show the preview, **Home**
+to show all layers, and **Page Up/Down** to isolate and change layers while
+the menu is closed. While aiming at a block, press **comma** to select a
+matching item already in your hotbar. Keep the HUD visible.
 
-- `/schem list` lists up to six files per page. Use `/schem list 2` for page two.
-- `/schem load 1` loads file 1 at your feet. `/schem load 1 2` selects its second
-  region. Files and regions are sorted by name and numbered from 1. With
-  multiple files select one explicitly. Each region anchors independently.
-- `/schem staged` reads a launcher-staged region with its saved coordinates.
-  With no files in schematics, `/lite load` uses the staged region and **M**
-  opens it on layer 1 at your feet.
-- `/schem here` moves the minimum corner. `/schem layer 3`, `/schem up`,
-  `/schem down`, `/schem status` and `/schem off` control the active guide.
-  Reload after leaving the world, changing dimension or respawning.
-- Cyan outlines indicate missing blocks, red indicates a mismatch and gold
-  indicates an unknown block. Matching blocks disappear. Keep the HUD visible.
-  Only the current layer within 16 blocks along X and Z is shown.
+Both `/schem` and `/lite` run locally. Use `/schem menu` to open the menu.
+The following examples use the short command names after `/schem`.
+
+- `list`, `list 2`, `load 1` and `load 1 2` list files, change pages, load a
+  whole file or load just its second region. Numbers start at 1. Loading a
+  file replaces the active placement. Combined regions retain their relative
+  offsets and anchor at the minimum corner. `staged` uses a launcher plan.
+- `here`, `move 2 0 -3`, `rotate`, `mirror x` and `mirror z` reposition the
+  guide. Each rotation turns 90 degrees clockwise around the bounding box,
+  keeping its minimum corner fixed. Block directions use the game tables.
+- `all`, `layer 3`, `up`, `down`, `opacity 55`, `wire`, `hide`, `show`,
+  `status` and `off` adjust or unload the guide. Missing blocks use ghost
+  models, mismatches use red outlines and unsupported states use gold.
+  Wireframe mode shows missing blocks in cyan. The crosshair shows states.
+- `materials` counts known missing plus incorrect blocks, total target blocks
+  and unverified blocks per type. These are block counts, so multi-block
+  items can differ. `verify` shows totals and the first 512 discrepancies
+  including extra blocks. Reopen either list to refresh it.
+- `remember base` saves a copy of the transformed placement under the active
+  profile. `restore base` opens it at the saved coordinates in the same
+  dimension. Names are shared across worlds in that profile. Use a new
+  name each time. Active previews clear when you change worlds or dimensions.
+- Stand at opposite corners and run `pos1` and `pos2` at your feet. Use
+  `save house` to write a new `schematics/house.litematic` from loaded
+  blocks. Use letters, digits, underscores or hyphens. Existing files are
+  preserved. Only capture builds you have permission to copy.
+
+## Preview limits
+
+The preview covers loaded chunks within 64 blocks on each axis. High-density
+views are capped at 32,768 models, 400,000 vertices and 8,192 outline boxes.
+Fluids, animated models, and special blocks can differ or lack geometry.
+Switch to wireframe to check those positions. The keyboard menu supports
+one active placement. The mod does not run Fabric code, automate survival
+placement or reproduce the full Fabric interface.
 
 ## Optional placement
 
