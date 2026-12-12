@@ -447,12 +447,18 @@ class Window(QMainWindow):
         box.addWidget(self.details)
         box.addStretch()
 
+    def pair_native_source(self, installation):
+        source = installation.matching_native_source(self.source.text().strip())
+        self.source.setText(source)
+        self.launcher.config["native_source"] = source
+
     def browse_installation(self):
         self.require_idle()
         path = QFileDialog.getExistingDirectory(self, "Select Herspers Minecraft folder or .app", options=QFileDialog.Option.DontUseNativeDialog)
         if path:
             from .core import Installation
             installation = Installation.inspect(Path(path))
+            self.pair_native_source(installation)
             self.launcher.config["previous_installation"] = self.launcher.config["installation"]
             self.launcher.config["installation"] = str(installation.root)
             self.launcher.save()
@@ -463,7 +469,8 @@ class Window(QMainWindow):
         self.require_idle()
         from .core import Installation
         installation = Installation.inspect(Path(self.installation_path.text()))
-        self.launcher.config.update(installation=str(installation.root), native_source=self.source.text())
+        self.pair_native_source(installation)
+        self.launcher.config["installation"] = str(installation.root)
         self.launcher.save_graphics(self.width.value(), self.height.value(), self.distance.value(), self.backend.currentText())
         self.launcher.save()
         self.refresh()
@@ -474,7 +481,7 @@ class Window(QMainWindow):
         if not previous:
             raise ValueError("No previous installation recorded")
         from .core import Installation
-        Installation.inspect(Path(previous))
+        self.pair_native_source(Installation.inspect(Path(previous)))
         self.launcher.config["previous_installation"], self.launcher.config["installation"] = self.launcher.config["installation"], previous
         self.launcher.save()
         self.installation_path.setText(previous)

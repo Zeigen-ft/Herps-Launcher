@@ -71,6 +71,22 @@ class LauncherTests(unittest.TestCase):
         self.assertIn("menu=CJ_Corto", lines)
         self.assertNotIn("--name", lines)
 
+    def test_switch_pairs_matching_source_without_overriding_compatible_custom_path(self):
+        game = self.root / "game/Herspers-Minecraft"
+        engine = {"prepared_tree_sha256": "new", "patches_sha256": "current"}
+        install = Installation(game, game / "bin", game, {"engine_source": engine})
+        old = self.root / "custom"
+        bundled = self.root / "engine-source"
+        stamp = {"upstream": {"commit": REVISION}, "tree_sha256": "new", "patches_sha256": "current"}
+        json_write(old / ".herspers-prepared.json", dict(stamp, patches_sha256="old"))
+        json_write(bundled / ".herspers-prepared.json", dict(stamp, tree_sha256="other"))
+        self.assertEqual(install.matching_native_source(str(old)), str(old))
+        json_write(bundled / ".herspers-prepared.json", stamp)
+        self.assertEqual(install.matching_native_source(str(old)), str(bundled))
+        self.assertEqual(install.matching_native_source(""), str(bundled))
+        json_write(old / ".herspers-prepared.json", stamp)
+        self.assertEqual(install.matching_native_source(str(old)), str(old))
+
     def test_platform_paths_and_targets(self):
         self.assertEqual(support_dir("Windows", self.root, {"LOCALAPPDATA": "C:/Local"}), Path("C:/Local/Herspers Minecraft"))
         self.assertEqual(support_dir("Darwin", self.root), self.root / "Library/Application Support/Herspers Minecraft")
