@@ -114,7 +114,7 @@ jobs:
               'native_binaries_rebuilt': False,
               'release_created': False, 'tag_created': False,
           }
-          Path('EXPORT_VERIFICATION.json').write_text(json.dumps(report, indent=2) + '\n')
+          (root / 'EXPORT_VERIFICATION.json').write_text(json.dumps(report, indent=2) + '\n')
           print('PASS: all 15 file hashes, exact native source, and claim boundaries')
       - uses: actions/upload-artifact@v4
         with:
@@ -160,7 +160,7 @@ jobs:
             release-files/RLCraft-2.9.3-Local-Inspector.zip
             release-files/RELEASE_MANIFEST.json
             release-files/SHA256SUMS.txt
-            EXPORT_VERIFICATION.json
+            release-files/EXPORT_VERIFICATION.json
           if-no-files-found: error
 
   draft:
@@ -177,7 +177,15 @@ jobs:
         with:
           path: assets
           merge-multiple: true
-      - name: Check staged files and create a draft only
+      - name: Check the flattened export against the release manifest
+        working-directory: assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum --strict -c SHA256SUMS.txt
+          test "$(jq -r .source_commit EXPORT_VERIFICATION.json)" = "898d92c5b3193271d38cb08ebf8d7db1b30ece1f"
+          test "$(jq -r .source_commit RELEASE_MANIFEST.json)" = "898d92c5b3193271d38cb08ebf8d7db1b30ece1f"
+      - name: Check for an existing release or tag
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -186,11 +194,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sha256sum --strict -c SHA256SUMS.txt
-          test "$(jq -r .source_commit EXPORT_VERIFICATION.json)" = "$SOURCE"
-          test "$(jq -r .source_commit RELEASE_MANIFEST.json)" = "$SOURCE"
           test "$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '[.[] | select(.tag_name=="v0.2.0")] | length')" = 0
           test "$(gh api "repos/$GH_REPO/git/matching-refs/tags/v0.2.0" --jq 'length')" = 0
+      - name: Stage unpublished prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE: 898d92c5b3193271d38cb08ebf8d7db1b30ece1f
+        working-directory: assets
+        shell: bash
+        run: |
+          set -euo pipefail
           gh release create v0.2.0 --draft --prerelease --target "$SOURCE" \
             --title "Herps Launcher 0.2.0 with optional Litematica" \
             --notes-file RELEASE_NOTES.md \
