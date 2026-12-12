@@ -1,0 +1,34 @@
+--- a/crates/horizon-client/src/game/remote.rs
++++ b/crates/horizon-client/src/game/remote.rs
+@@ -911,5 +911,6 @@
+     /// Disconnect and return to the multiplayer screen (DisconnectedScreen).
+     pub(super) fn leave_server(&mut self, reason: Option<String>) -> Result<()> {
++        self.litematic = None;
+         if reason.is_none() && self.integrated.as_ref().is_some_and(|s| !s.stopped()) {
+             return self.begin_closing_save(false);
+         }
+@@ -1021,6 +1022,16 @@
+             r.session.send(packet);
+         }
+     }
++    pub(super) fn send_quiet_batch(&self, mod_id: &str, lines: &[String]) {
++        for data in horizon_protocol::quiet::encode(mod_id, lines) {
++            self.send(horizon_protocol::packets::play::Serverbound::CustomPayload(
++                horizon_protocol::packets::configuration::CustomPayload {
++                    channel: horizon_protocol::quiet::CHANNEL.into(),
++                    data,
++                },
++            ));
++        }
++    }
+     fn next_sequence(&mut self) -> i32 {
+         let r = self.remote.as_mut().expect("remote");
+         r.sequence += 1;
+@@ -1801,6 +1812,7 @@
+         self.mount = Default::default();
+         self.set_mode_id(spawn.game_type);
+         self.dim = Dim::from_id(&spawn.dimension);
++        self.litematic = None;
+         // ClientPacketListener.handleLogin / handleRespawn: the server's
+         // Player.getLastDeathLocation, for the recovery compass.
+         self.level.last_death = spawn

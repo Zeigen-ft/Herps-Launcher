@@ -69,6 +69,22 @@ def unpack(archive: Path, destination: Path, prefix: str) -> None:
             target.chmod(0o755 if member.mode & 0o111 else 0o644)
 
 
+def verified_root(archive: Path, lock: dict) -> str:
+    """Bind the extraction prefix to the verified bytes, including GitHub's rename."""
+    if archive.stat().st_size > MAX_ARCHIVE_BYTES:
+        raise ValueError("Source archive exceeds size limit")
+    actual = digest(archive)
+    if actual == lock["archive_sha256"]:
+        return lock["archive_root"]
+    # GitHub changed the tar prefix when horizon-android became starling.
+    # Both archives were reproduced from this exact Git commit (see patches/README.md).
+    if (lock["commit"] == "7301f6fdd7f470b11317276e7a11b4dc615c137a"
+            and lock["archive_sha256"] == "9280910d4feb890e8e2b48ebe1d309fec12f222281072b63fb578f34d7840f61"
+            and actual == "6c5d6f0b26f13aa157bebc950be4c37ccb9799f3df5e42ed149e6a75da8ca8da"):
+        return f"starling-{lock['commit']}"
+    raise ValueError("Source archive checksum mismatch; refusing to use it")
+
+
 def fetch(lock: dict, cache: Path, supplied_archive: Path | None = None) -> Path:
     cache.mkdir(parents=True, exist_ok=True)
     archive = supplied_archive or cache / f"{lock['commit']}.tar.gz"
@@ -87,13 +103,11 @@ def fetch(lock: dict, cache: Path, supplied_archive: Path | None = None) -> Path
                         if total > MAX_ARCHIVE_BYTES:
                             raise ValueError("Source download exceeds size limit")
                         output.write(block)
-            if digest(Path(download)) != lock["archive_sha256"]:
-                raise ValueError("Source archive checksum mismatch")
+            verified_root(Path(download), lock)
             os.replace(download, archive)
         finally:
             Path(download).unlink(missing_ok=True)
-    if archive.stat().st_size > MAX_ARCHIVE_BYTES or digest(archive) != lock["archive_sha256"]:
-        raise ValueError("Source archive checksum mismatch; refusing to use it")
+    prefix = verified_root(archive, lock)
     source = cache / lock["commit"]
     stamp = source / ".herspers-source.json"
     if source.exists():
@@ -104,7 +118,7 @@ def fetch(lock: dict, cache: Path, supplied_archive: Path | None = None) -> Path
         return source
     stage = Path(tempfile.mkdtemp(prefix="source-", dir=cache))
     try:
-        unpack(archive, stage, lock["archive_root"])
+        unpack(archive, stage, prefix)
         (stage / ".herspers-source.json").write_text(json.dumps(lock, indent=2) + "\n")
         os.rename(stage, source)
     finally:

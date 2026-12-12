@@ -14,6 +14,8 @@ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QLineEdit,
 
 from .adapter import PortPackAdapter, REQUIRES_PORTING, UNSUPPORTED
 from .library import JavaModLibrary
+from .litematic import load_schematic
+from .litematic_view import SchematicDialog
 
 
 def _short(value, limit=12000):
@@ -46,7 +48,10 @@ class JavaModsPage(QWidget):
         box.setSpacing(12)
         heading = QLabel("Java Mods")
         heading.setObjectName("heading")
-        box.addWidget(heading)
+        title = QHBoxLayout()
+        title.addWidget(heading, 1)
+        self.schematic_button = self._button(title, "Open Litematica schematic…", self.open_schematic)
+        box.addLayout(title)
         description = QLabel("Inspect Fabric, Forge and NeoForge JARs without executing mod code. "
             "Only supported data content can be carried over; Java gameplay code, mixins and a Java bridge are unavailable.")
         description.setObjectName("muted")
@@ -165,7 +170,7 @@ class JavaModsPage(QWidget):
         busy = self.window.busy()
         selected = self._selected(False) is not None
         ported = self._selected(True) is not None
-        for button in (self.import_button, self.refresh_button, self.binary_button):
+        for button in (self.import_button, self.refresh_button, self.binary_button, self.schematic_button):
             button.setEnabled(not busy)
         for button in (self.analyze_button, self.resolve_button, self.port_button):
             button.setEnabled(not busy and selected)
@@ -310,6 +315,18 @@ class JavaModsPage(QWidget):
             self.launcher.save()
             self.binary_path.setText(self.launcher.config["port_pack_binary"])
             self.status.setText("Backend path saved. The next operation records its hash and actual process results.")
+
+    def open_schematic(self):
+        self.window.require_idle()
+        path, _ = QFileDialog.getOpenFileName(self, "Open schematic", filter="Litematica (*.litematic)")
+        if not path:
+            return
+
+        def opened(schematic):
+            self.status.setText("Schematic loaded for read-only preview. Coordinates are relative to the placement origin.")
+            SchematicDialog(schematic, self.window).show()
+
+        self._run("schematic", "Reading schematic layers…", lambda progress: load_schematic(Path(path)), opened)
 
     def import_mod(self):
         self.window.require_idle()
@@ -516,6 +533,9 @@ class JavaModsPage(QWidget):
                  "Mixins: " + ", ".join(meta.get("mixins", [])),
                  "Access wideners / transformers: " + ", ".join(meta.get("access_changes", [])),
                  f"Class files: {meta.get('class_count', 0)}", ""]
+        if entry.mod_id == "litematica" and entry.loader == "fabric":
+            lines.extend(["Use Open Litematica schematic to view .litematic layers and block counts.",
+                          "The viewer runs independently of the Fabric mod and MaLiLib.", ""])
         report = self.reports.get(entry.token)
         lines.extend(self._report_lines(report))
         if not report:

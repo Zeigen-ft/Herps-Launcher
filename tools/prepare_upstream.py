@@ -165,7 +165,7 @@ def prepare(lock: dict, manifest_path: Path, cache: Path, supplied_archive: Path
     stage = None
     try:
         stage = Path(tempfile.mkdtemp(prefix="source-", dir=cache))
-        fetcher.unpack(archive, stage, lock["archive_root"])
+        fetcher.unpack(archive, stage, fetcher.verified_root(archive, lock))
         if (stage / STAMP).exists():
             raise ValueError("Upstream archive contains a reserved preparation stamp")
         for entry, relative, patch in entries:

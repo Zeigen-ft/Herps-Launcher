@@ -6,6 +6,7 @@ from pathlib import Path
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location("fetch_upstream", Path(__file__).resolve().parents[1] / "tools/fetch_upstream.py")
 fetcher = importlib.util.module_from_spec(spec)
@@ -43,6 +44,19 @@ class FetchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "checksum"):
             fetcher.fetch(lock, self.root / "cache", self.archive)
         self.assertFalse((self.root / "cache" / lock["commit"]).exists())
+
+    def test_renamed_archive_requires_exact_revision_and_both_checksums(self):
+        lock = self.archive_with()
+        lock.update(commit="7301f6fdd7f470b11317276e7a11b4dc615c137a",
+                    archive_sha256="9280910d4feb890e8e2b48ebe1d309fec12f222281072b63fb578f34d7840f61")
+        renamed = "6c5d6f0b26f13aa157bebc950be4c37ccb9799f3df5e42ed149e6a75da8ca8da"
+        with patch.object(fetcher, "digest", return_value=renamed):
+            self.assertEqual(fetcher.verified_root(self.archive, lock), "starling-" + lock["commit"])
+            for field in ("commit", "archive_sha256"):
+                with self.subTest(field=field), self.assertRaisesRegex(ValueError, "checksum"):
+                    fetcher.verified_root(self.archive, {**lock, field: "0" * len(lock[field])})
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            fetcher.verified_root(self.archive, lock)
 
     def test_reject_traversal_absolute_path_and_links(self):
         for name, link in [("source/../../escape", None), ("/source/absolute", None), ("elsewhere/file", None), ("source/link", "/tmp")]:
