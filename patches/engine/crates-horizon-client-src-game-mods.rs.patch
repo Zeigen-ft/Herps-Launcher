@@ -1,0 +1,18 @@
+--- a/crates/horizon-client/src/game/mods.rs
++++ b/crates/horizon-client/src/game/mods.rs
+@@ -580,14 +580,7 @@
+             .collect();
+         match self.remote.as_ref().map(|r| r.quiet_commands) {
+             Some(true) => {
+-                for data in horizon_protocol::quiet::encode(&mod_id, &lines) {
+-                    self.send(horizon_protocol::packets::play::Serverbound::CustomPayload(
+-                        horizon_protocol::packets::configuration::CustomPayload {
+-                            channel: horizon_protocol::quiet::CHANNEL.into(),
+-                            data,
+-                        },
+-                    ));
+-                }
++                self.send_quiet_batch(&mod_id, &lines);
+             }
+             // The server checks the player's permissions; its feedback shows.
+             Some(false) => {

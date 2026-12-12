@@ -58,6 +58,18 @@ def port_pack_smoke(launcher, directory, evidence):
 
 
 if __name__ == "__main__":
+    if "--bandage-acceptance" in sys.argv:
+        from bandage_acceptance import run
+        raise SystemExit(run(sys.argv[sys.argv.index("--smoke-report") + 1]))
+    if "--woodcutting-acceptance" in sys.argv:
+        from woodcutting_acceptance import run
+        raise SystemExit(run(sys.argv[sys.argv.index("--smoke-report") + 1]))
+    if "--gathering-acceptance" in sys.argv:
+        from gathering_acceptance import run
+        raise SystemExit(run(sys.argv[sys.argv.index("--smoke-report") + 1]))
+    if "--flint-acceptance" in sys.argv:
+        from flint_acceptance import run
+        raise SystemExit(run(sys.argv[sys.argv.index("--smoke-report") + 1]))
     if "--phase5c-acceptance" in sys.argv or "--native-acceptance" in sys.argv:
         from phase5c_acceptance import run
         raise SystemExit(run(sys.argv[sys.argv.index("--smoke-report") + 1]))

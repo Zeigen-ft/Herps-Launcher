@@ -40,13 +40,13 @@
     {
       "path": "crates/horizon-client/src/game.rs",
       "before_sha256": "de63b396454bbd394d4f3ca72fe0a54b83e3c0171cab6aca73b94bcd9c0de1bf",
-      "after_sha256": "9d63b877ee732d75a22e317b516aa69f4869e0f28585254ecb44269b4b9eb17e",
+      "after_sha256": "3ceb6291d69374a78d7fc09222d990a1f1df5abfea60724369c69bd34e0950ad",
       "patch": "engine/crates-horizon-client-src-game.rs.patch"
     },
     {
       "path": "crates/horizon-client-render/src/gfx/lightmap.rs",
       "before_sha256": null,
-      "after_sha256": "c81fbeb10aee6e95d820cf48fba41740a548aa54fda9ed95c8a09de2ff8a56b1",
+      "after_sha256": "7f05b1a35be3efd82b6830684f2bc61e21dc2cee4eddb96299a3d854719c6f84",
       "patch": "engine/crates-horizon-client-render-src-gfx-lightmap.rs.patch"
     },
     {
@@ -120,6 +120,168 @@
       "before_sha256": "0fcca49d533dcc39777140f52aeaeb373543b6c5cdb55b5c9aeb82591a8537a2",
       "after_sha256": "18c0b8f8cca9cff45280ed9460bb4831d07caf026c737323e159760db9364926",
       "patch": "engine/crates-horizon-shaders-src-translate-mod.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/src/game/native_hooks.rs",
+      "before_sha256": "450cdab5824771a2dd8886ba05bd0994e8b019379aa1cc5a3af7190a5924873a",
+      "after_sha256": "16566820ed06d8cccb8590329fa0cf1019e328fad1f06314e87aa545c70b0014",
+      "patch": "engine/crates-horizon-client-src-game-native_hooks.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/src/game/herspers_gathering_rules.rs",
+      "before_sha256": null,
+      "after_sha256": "420697517ef77b85bb35fbe9d9abf6b64719eb06ad585144ffcd061277ec53ab",
+      "patch": "engine/crates-horizon-client-src-game-herspers_gathering_rules.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/src/game/herspers_gathering.rs",
+      "before_sha256": null,
+      "after_sha256": "c6168a4e35f34454a5015534d5937e5d26042020d5cedfa7278eb7ef0e3012fb",
+      "patch": "engine/crates-horizon-client-src-game-herspers_gathering.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/src/game/herspers_woodcutting.rs",
+      "before_sha256": null,
+      "after_sha256": "5b942c28fe216469331b57effc946a9c1894aa8a0e15a99419699c0e78a7c7fb",
+      "patch": "engine/crates-horizon-client-src-game-herspers_woodcutting.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/src/game/herspers_woodcutting_rules.rs",
+      "before_sha256": null,
+      "after_sha256": "c1c1c15ac231531d0ef0119e85df64a48925455ab04242973228d5b40894f186",
+      "patch": "engine/crates-horizon-client-src-game-herspers_woodcutting_rules.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client-render/src/packs.rs",
+      "before_sha256": "de2a489a5badeacaa97be24164eebe5cdb2dc9086b868509f7a86f784c8b7e23",
+      "after_sha256": "60a2c673e5bd369e3cde576661161e822e0b9fda4408eddab4721b4a9c50d8de",
+      "patch": "engine/crates-horizon-client-render-src-packs.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client-render/src/packs/cache.rs",
+      "before_sha256": "8dcbc271e214aeafae2541bae4509833686d00f78bd9e6993693014ae628bc29",
+      "after_sha256": "6b4f101afddbcb1be994a768658412dd23ee155cd0956dbee051c6b17ac5a302",
+      "patch": "engine/crates-horizon-client-render-src-packs-cache.rs.patch"
+    },
+    {
+      "path": "packaging/icons/horizon.ico",
+      "before_sha256": "de139ce1bdb40750f532171118a37b643cbb015e6f5aa51c2c827195da34ef2b",
+      "after_sha256": "c56671c5ba81b77e7df9e90afc02efbd91c72fa462f00815190d2caa1cd1cc38",
+      "patch": "assets/game.ico"
+    },
+    {
+      "path": "packaging/icons/horizon.icns",
+      "before_sha256": "19f532f7cbb45cacb39c4ddd9ff669de88996c4e7934103a92e86e9a76557b58",
+      "after_sha256": "c2b05314a46682d6cb9ae5b2e4ed752653f92f703667d80fe401252b6dda4462",
+      "patch": "assets/game.icns"
+    },
+    {
+      "path": "crates/horizon-theme/icons/horizon-64.png",
+      "before_sha256": "1017decdf41f0dba0113dcc02e65845456ae07ed6ce419b71723e7e50a1e3f67",
+      "after_sha256": "2026358d59bffe44d4cad20c32cc89aa9e8170de3591f1e0d320d8705b39f846",
+      "patch": "assets/game-window.png"
+    },
+    {
+      "path": "crates/horizon-client-render/src/gfx/lod.rs",
+      "before_sha256": "887e98746e24611868482328ece9485402c5296cf1773a09d205c5e114ca2091",
+      "after_sha256": "bf85ed804219bd1c92ae1b28ed92a6f7257f1267b473ed83c331cfb78bd9acfe",
+      "patch": "engine/crates-horizon-client-render-src-gfx-lod.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client-render/src/graphics.rs",
+      "before_sha256": "c525970d3d66879d159022190d2b85ed0ccb709270451e3862b53064b100693c",
+      "after_sha256": "12775de4d973d78b1eb30b84346a67053e92ba22f62673676dc7bfa7c75cd597",
+      "patch": "engine/crates-horizon-client-render-src-graphics.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client-render/src/graphics_ui.rs",
+      "before_sha256": "772e874291ec5714408c6d5bd14a60ff1776bbb7d83fd1d9eeca9333da9a8844",
+      "after_sha256": "2b928412b0a4b99e03912a076cf2430fef6310444f4ba2d9d616dc7cce933b56",
+      "patch": "engine/crates-horizon-client-render-src-graphics_ui.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client-render/src/lod.rs",
+      "before_sha256": "199ac38749620556315be56f53674269a642a8a2b0a4e16d380460ece8b5b1e2",
+      "after_sha256": "8ded3fdedfdafc18fe35c86290ee220228e51e18db4addf197ed5f00eae43a21",
+      "patch": "engine/crates-horizon-client-render-src-lod.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client-render/src/lod/cache.rs",
+      "before_sha256": "5b143a0ea447ec7d65801c9885bea8951a0fb76ff4a4cf08c4b4339985df9a45",
+      "after_sha256": "e8427255c767b5c8b1a7003be4de81aab920a39a082287d92e72826579340b00",
+      "patch": "engine/crates-horizon-client-render-src-lod-cache.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client-render/src/lod/observed.rs",
+      "before_sha256": null,
+      "after_sha256": "85814b36671377610038e2599c6cdcdfa68d11ffcfae7d56606311f2f2ab0b0d",
+      "patch": "engine/crates-horizon-client-render-src-lod-observed.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client-render/src/lod/visited_cache.rs",
+      "before_sha256": null,
+      "after_sha256": "8952b70580a89b72246bf7385792302c139e8dbe3fe183a0cb9751973c35e3fc",
+      "patch": "engine/crates-horizon-client-render-src-lod-visited_cache.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client-render/src/streaming.rs",
+      "before_sha256": "80a739a8215f442b288e6a532baa9e0cc512f113b01d7742a4a136550e6b588d",
+      "after_sha256": "19ef079812bf63e3e3d20339767174083bd91b19e7940f0acd49d8af156f574e",
+      "patch": "engine/crates-horizon-client-render-src-streaming.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/src/game/remote.rs",
+      "before_sha256": "f21bf9b2160bb8f0537ae910b1d21924a508e80d22254e29a1b4bde7559628de",
+      "after_sha256": "83f2b55e91d0172ffed41f8011f86e0a6027299cc5e86093f3b43ba6a61e5f1e",
+      "patch": "engine/crates-horizon-client-src-game-remote.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/src/game/visited_lod.rs",
+      "before_sha256": null,
+      "after_sha256": "799c2d6c51ecca7e21c1bfad54239bff9c50546dd62aae8b7fd8e512fc8a34b1",
+      "patch": "engine/crates-horizon-client-src-game-visited_lod.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client-render/src/lod/mesh.rs",
+      "before_sha256": "cb3a32d2b0096b60d1d3aa27d9511e43174663111810430ce4c06e3d7cbdc930",
+      "after_sha256": "b0d6a443fa3206197caf96fc6aecce213a24b0606878abe92c9a5fcfc7717e58",
+      "patch": "engine/crates-horizon-client-render-src-lod-mesh.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/src/net.rs",
+      "before_sha256": "ab27f64bf350d0f4228aed604f5defed7a568e90efad3670f244b2da53a976c5",
+      "patch": "engine/crates-horizon-client-src-net.rs.patch",
+      "after_sha256": "494d8d9a8e537840f17847b58de11d9dad9d3b722274ce9dc6e058c6f65622e7"
+    },
+    {
+      "path": "crates/horizon-client/src/game/remote_chunks.rs",
+      "before_sha256": "8fcacf37dabf32e84f19ef6ce7e0c67f564b948327f4ffcf0e7805e09f97ad20",
+      "patch": "engine/crates-horizon-client-src-game-remote_chunks.rs.patch",
+      "after_sha256": "1cd439f3c723d1b24904b5a6e2e47602e0d82241aad480462573343183558a2f"
+    },
+    {
+      "path": "crates/horizon-client/src/game/chat.rs",
+      "before_sha256": "132e3921475b7f4b6fdc7861049f397a41624f7cf7c9935d1c704cb2a9c55253",
+      "after_sha256": "9230f00b1010f2399558e25c8aa349c002b7a51adf0aecf3abfa185244c3861e",
+      "patch": "engine/crates-horizon-client-src-game-chat.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/src/game/mods.rs",
+      "before_sha256": "e3742364258cf9998fcfb54dd738c7490bbe1f338f9651f4a613139950e0632d",
+      "after_sha256": "102c5cf74720d0e338de5e1966d7c103c61c88ec1473a32a30ad40f0ab927ef2",
+      "patch": "engine/crates-horizon-client-src-game-mods.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/src/game/lan_quiet.rs",
+      "before_sha256": "e27e282cbdfc67819a087663c0c826658cd9362e589f9b78ec2af8c307454b77",
+      "after_sha256": "43b92148650b6410baa3c5b424f6f87eb987cad1c4c6258869194685b219085b",
+      "patch": "engine/crates-horizon-client-src-game-lan_quiet.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/src/game/litematic.rs",
+      "before_sha256": null,
+      "after_sha256": "4884e1988da72fcc1096cb7bc2c23b4dd07fe941f8cdaf40a7268e51d63d97d2",
+      "patch": "engine/crates-horizon-client-src-game-litematic.rs.patch"
     }
   ]
 }

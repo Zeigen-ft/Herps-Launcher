@@ -1,6 +1,6 @@
 # Complete installation and user guide
 
-**Herspers Minecraft Launcher / Herps Launcher 0.1.0 — prerelease candidate**
+**Herspers Minecraft Launcher / Herps Launcher 0.2.0 — prerelease candidate**
 
 Official home: [Zeigen-ft/Herps-Launcher](https://github.com/Zeigen-ft/Herps-Launcher).
 For a shorter route, read [QUICK_START.md](QUICK_START.md).
@@ -60,10 +60,8 @@ Mac architecture rather than assuming Rosetta compatibility.
 ## Download the correct files
 
 1. Open [the repository's Releases page](https://github.com/Zeigen-ft/Herps-Launcher/releases).
-   The owner publishes releases manually. If none exists, use the successful
-   **destination** CI links in [the migration report](docs/migration/README.md).
-   The destination is currently private; only authorized users can access its
-   releases/artifacts. This guide does not change repository visibility.
+   Look for **0.2.0**. Before publication use the release-ready artifact
+   from the matching 0.2.0 build. Older releases cannot load this add-on.
 2. Check the version, prerelease label, source commit and known issues. Do not
    substitute older game-only or Bedrock packages with similar names.
 3. Identify your computer:
@@ -75,10 +73,11 @@ Mac architecture rather than assuming Rosetta compatibility.
 
 | Computer | Intended release asset |
 | --- | --- |
-| Windows x64 installer | `Herps-Launcher-0.1.0-Windows-x64-Setup.exe` |
-| Windows x64 portable alternative | `Herps-Launcher-0.1.0-Windows-x64-Portable.zip` |
-| macOS Intel | `Herps-Launcher-0.1.0-macOS-Intel.dmg` |
-| macOS Apple Silicon | `Herps-Launcher-0.1.0-macOS-Apple-Silicon.dmg` |
+| Windows x64 installer | `Herps-Launcher-0.2.0-Windows-x64-Setup.exe` |
+| Windows x64 portable alternative | `Herps-Launcher-0.2.0-Windows-x64-Portable.zip` |
+| macOS Intel | `Herps-Launcher-0.2.0-macOS-Intel.dmg` |
+| macOS Apple Silicon | `Herps-Launcher-0.2.0-macOS-Apple-Silicon.dmg` |
+| Optional Litematica for all platforms | `Herps-Litematica-0.2.0.herpsaddon` via Java Mods → Install Litematica… |
 | Optional standalone native content | `herspers_rl_chainmail-0.1.0.hmod` — already bundled; use the launcher's guarded installer |
 | Guides/notices | `INSTALLATION.md`, `QUICK_START.md`, release notes and licence notices |
 
@@ -101,7 +100,7 @@ A matching hash proves integrity, not an authenticated publisher signature.
 2. Run:
 
    ```powershell
-   Get-FileHash -Algorithm SHA256 -LiteralPath '.\Herps-Launcher-0.1.0-Windows-x64-Setup.exe'
+   Get-FileHash -Algorithm SHA256 -LiteralPath '.\Herps-Launcher-0.2.0-Windows-x64-Setup.exe'
    ```
 
 3. Compare all **64 hexadecimal digits** with the same filename in
@@ -114,8 +113,8 @@ A matching hash proves integrity, not an authenticated publisher signature.
 Open Terminal and run, substituting your actual file path/architecture:
 
 ```bash
-shasum -a 256 "$HOME/Downloads/Herps-Launcher-0.1.0-macOS-Apple-Silicon.dmg"
-hdiutil verify "$HOME/Downloads/Herps-Launcher-0.1.0-macOS-Apple-Silicon.dmg"
+shasum -a 256 "$HOME/Downloads/Herps-Launcher-0.2.0-macOS-Apple-Silicon.dmg"
+hdiutil verify "$HOME/Downloads/Herps-Launcher-0.2.0-macOS-Apple-Silicon.dmg"
 ```
 
 For Intel use the Intel filename. Compare all 64 digits with the manifest.
@@ -132,7 +131,7 @@ If updating, [back up the complete support folder](#back-up-worlds) first.
 
 1. Close all Minecraft clients, Herps launchers and servers normally.
 2. Extract the CI outer ZIP if applicable. Do not run files from inside a ZIP.
-3. Run the verified `Herps-Launcher-0.1.0-Windows-x64-Setup.exe`.
+3. Run the verified `Herps-Launcher-0.2.0-Windows-x64-Setup.exe`.
 4. Choose a short ordinary folder you own. The installer checks payload path
    length; if rejected, choose a shorter path rather than changing Windows policy.
 5. Select the optional desktop shortcut if wanted; finish installation.
@@ -333,8 +332,18 @@ For another trusted `.hmod` supported by this exact engine:
    files. Read errors and preserve edited packages. Enabling/disabling/removing
    is profile-local, not global.
 
-A `.hmod` may contain code; do not assume every package is data-only. Only the
-bundled Chainmail package has the reviewed scope described below. `.hnmod`
+A `.hmod` may contain code; do not assume every package is data-only. The bundled
+Chainmail package has the reviewed scope described below. For the optional
+native survival stages, follow the [Flint Starter](docs/targeted-porting/NATIVE_SURVIVAL_STAGE_1.md),
+[Flint Gathering](docs/targeted-porting/NATIVE_SURVIVAL_STAGE_2.md),
+[Woodcutting Progression](docs/targeted-porting/NATIVE_SURVIVAL_STAGE_3.md) and
+[Plant Fiber Bandage](docs/targeted-porting/NATIVE_SURVIVAL_STAGE_4.md) guides
+and their separate verification reports. Install these only into a fresh
+disposable profile, before making worlds. They start OFF; later stages require
+their listed dependencies and the matching internal Windows candidate. Stage 3's
+required Windows checklist has a separate user-reported PASS; Stage 4 physical
+gameplay is **NOT RUN**. Earlier Mac installers do not provide these new stages.
+`.hnmod`
 packages are **trusted native source code**, need the exact pinned engine/mixin
 revision and developer Rust/platform tools, and may execute with your permissions.
 They are not sandboxed. Rebuild/rollback tools are advanced and are not required
@@ -344,6 +353,13 @@ Removing custom-item content can damage item persistence. For chainmail the
 launcher blocks disable/removal once saves exist. Keep it enabled; never delete
 its receipt or edit hashes/settings to bypass a safety error. Other mods need
 case-specific testing and backup; this guide cannot certify arbitrary packages.
+
+## Optional Better Leaves resource pack
+
+For the separate optional Better Leaves visual pack, follow the
+[resource-pack installation and undo guide](docs/BETTER-LEAVES.md). It uses the
+game's Resource Packs screen and the selected profile's `resourcepacks` folder;
+the existing launcher can be used. Visual acceptance remains NOT RUN.
 
 ## Test Chainmail Plate and Boots
 
@@ -555,3 +571,14 @@ mod JARs. No credentials are needed to report a basic crafting failure.
   [support](docs/HERPS-SUPPORT.md), [security](docs/herps/release-security.md) and
   [release notes](RELEASE_NOTES.md). The imported launcher is GPLv3; Horizon and
   dependencies keep their own licences. Include notices when redistributing.
+
+## Private multiplayer troubleshooting
+
+1. In **Herps Launcher → Multiplayer**, enter **In-Game Player Name** and choose **Save player name** before starting the game. Use 3–16 letters A–Z, digits or underscores. If you see a generated name, close the game, save the name, and relaunch. With the standalone Windows game, open **Join-Tailscale.cmd** and enter the name at the prompt.
+2. Give each player a unique name. An offline host uses the name to identify saved player data. Switching names can show an empty inventory. Close the other session if the host reports a duplicate login. Rejoin with the original spelling and capitalization to access the original inventory.
+3. If the game returns to the server list, record the time and any disconnect message. In File Explorer, open `%LOCALAPPDATA%\Herspers Minecraft\herps-launcher\logs` for GUI-launched sessions. On the host, open `logs\latest.log` inside the active server folder. Share a short excerpt from each after removing names, private addresses and tokens.
+4. On a **copy** of the world, join with one, two and then three players. Stand still first, then explore; repeat with a vehicle. Record which players freeze. FPS measures one client's frames. TPS measures how often the host advances the world (normally 20 times per second). A smooth server list after a disconnect tells you neither the earlier frame time nor the host's TPS.
+5. For a short diagnostic run in Windows Command Prompt, enter `set HORIZON_SPIKES=50` and start the client or host **from that same window**. Repeat the problem once and close the window afterward. Look for slow mesh workers, terrain memory, frame or server-tick spans, and the final disconnect reason. For a client crash, also check `%LOCALAPPDATA%\Herspers Minecraft\crash-reports`. A movement warning alone does not identify what slowed down.
+6. Before rollback, type `stop` in the host console and wait for it to exit. Close the game and copy the **whole server folder** and the affected client profile to a separate backup location. Run the previous matching client and host builds on copies. Keep the original world, player data and backups.
+
+[Windows setup and multiplayer recovery checklist](https://github.com/Zeigen-ft/Herps-Launcher/blob/6e3d580/docs/WINDOWS-SETUP-MULTIPLAYER-RECOVERY.md)

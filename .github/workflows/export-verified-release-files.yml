@@ -1,9 +1,16 @@
-name: Export verified 0.1.0 release files
+name: Export verified 0.2.0 release files
 
-# Repackage only the already validated migration build. No native rebuild,
+# Repackage only the already validated 0.2.0 build. No native rebuild,
 # executable invocation, tag creation or release publication occurs here.
 on:
   workflow_dispatch:
+    inputs:
+      draft:
+        description: Stage an unpublished 0.2.0 prerelease draft after verification
+        type: boolean
+        required: true
+        default: false
+concurrency: export-herps-0.2.0
 
 permissions:
   contents: read
@@ -14,10 +21,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      SOURCE_RUN: '42144749724'
-      SOURCE_COMMIT: ada1c0fcec013ec15d2e8bff865a8bbb1eb875eb
-      SOURCE_ARTIFACT: '13474495737'
-      SOURCE_ARTIFACT_SHA256: 63f167633fb593f5574281f766ba8ed6663d2f4ffb3ce5678851d5fb29fa16ca
+      SOURCE_RUN: '48951936509'
+      SOURCE_COMMIT: 898d92c5b3193271d38cb08ebf8d7db1b30ece1f
+      SOURCE_ARTIFACT: '16609284853'
+      SOURCE_ARTIFACT_SHA256: e4d9ff3ea9f00eee4c80415742c9ff11fed54a6342da1c3af22bdf6bd0adb361
     steps:
       - name: Check exact successful source run and artifact
         env:
@@ -34,7 +41,7 @@ jobs:
           assert run['head_sha'] == os.environ['SOURCE_COMMIT']
           assert run['path'] == '.github/workflows/herps-launcher.yml'
           artifact = get(f"repos/{repo}/actions/artifacts/{os.environ['SOURCE_ARTIFACT']}")
-          assert artifact['name'] == 'Herps-Launcher-0.1.0-release-ready'
+          assert artifact['name'] == 'Herps-Launcher-0.2.0-release-ready'
           assert artifact['workflow_run']['id'] == int(os.environ['SOURCE_RUN'])
           assert artifact['digest'] == 'sha256:' + os.environ['SOURCE_ARTIFACT_SHA256']
           assert artifact['expired'] is False
@@ -42,8 +49,8 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: '42144749724'
-          name: Herps-Launcher-0.1.0-release-ready
+          run-id: '48951936509'
+          name: Herps-Launcher-0.2.0-release-ready
           path: release-files
       - name: Verify every release-file checksum and source identity
         shell: python
@@ -52,10 +59,11 @@ jobs:
           from pathlib import Path
           root = Path('release-files')
           expected = {
-              'Herps-Launcher-0.1.0-Windows-x64-Setup.exe',
-              'Herps-Launcher-0.1.0-Windows-x64-Portable.zip',
-              'Herps-Launcher-0.1.0-macOS-Intel.dmg',
-              'Herps-Launcher-0.1.0-macOS-Apple-Silicon.dmg',
+              'Herps-Launcher-0.2.0-Windows-x64-Setup.exe',
+              'Herps-Launcher-0.2.0-Windows-x64-Portable.zip',
+              'Herps-Launcher-0.2.0-macOS-Intel.dmg',
+              'Herps-Launcher-0.2.0-macOS-Apple-Silicon.dmg',
+              'Herps-Litematica-0.2.0.herpsaddon',
               'herspers_rl_chainmail-0.1.0.hmod', 'README.md', 'INSTALLATION.md',
               'QUICK_START.md', 'RELEASE_NOTES.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md',
               'LICENSES.zip', 'RLCraft-2.9.3-Local-Inspector.zip',
@@ -85,6 +93,18 @@ jobs:
               for name, receipt in platform['files'].items():
                   assert checksums[name]['sha256'] == receipt['sha256']
                   assert checksums[name]['bytes'] == receipt['bytes']
+          from zipfile import ZipFile
+          addon = 'Herps-Litematica-0.2.0.herpsaddon'
+          assert manifest['version'] == '0.2.0'
+          assert checksums[addon]['sha256'] == '05e4566d2f8721920b4c5ba1de5f1b2de0db0ffc9932d55c2fb452029ccac7a3'
+          assert manifest['optional_addon'] == dict(file=addon, sha256=checksums[addon]['sha256'], bundled=False)
+          with ZipFile(root / 'Herps-Launcher-0.2.0-Windows-x64-Portable.zip') as portable:
+              assert portable.testzip() is None
+              assert json.loads(portable.read('package.json'))['launcher_version'] == '0.2.0'
+              assert not any(x.lower().endswith(('.jar', '.herpsaddon', '.litematic')) or
+                             'content/litematica/' in x.lower() for x in portable.namelist())
+              client = portable.read('Herps Launcher/game/Herspers-Minecraft/bin/horizon-client.exe')
+              assert b'/lite load' in client
           report = {
               'source_run': int(os.environ['SOURCE_RUN']),
               'source_commit': os.environ['SOURCE_COMMIT'],
@@ -94,40 +114,45 @@ jobs:
               'native_binaries_rebuilt': False,
               'release_created': False, 'tag_created': False,
           }
-          Path('EXPORT_VERIFICATION.json').write_text(json.dumps(report, indent=2) + '\n')
-          print('PASS: all 14 file hashes, exact native source, and claim boundaries')
+          (root / 'EXPORT_VERIFICATION.json').write_text(json.dumps(report, indent=2) + '\n')
+          print('PASS: all 15 file hashes, exact native source, and claim boundaries')
       - uses: actions/upload-artifact@v4
         with:
-          name: Herps-Launcher-0.1.0-Windows-x64-Setup
-          path: release-files/Herps-Launcher-0.1.0-Windows-x64-Setup.exe
+          name: Herps-Litematica-0.2.0
+          path: release-files/Herps-Litematica-0.2.0.herpsaddon
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Herps-Launcher-0.2.0-Windows-x64-Setup
+          path: release-files/Herps-Launcher-0.2.0-Windows-x64-Setup.exe
           compression-level: 0
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: Herps-Launcher-0.1.0-Windows-x64-Portable
-          path: release-files/Herps-Launcher-0.1.0-Windows-x64-Portable.zip
+          name: Herps-Launcher-0.2.0-Windows-x64-Portable
+          path: release-files/Herps-Launcher-0.2.0-Windows-x64-Portable.zip
           compression-level: 0
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: Herps-Launcher-0.1.0-macOS-Intel
-          path: release-files/Herps-Launcher-0.1.0-macOS-Intel.dmg
+          name: Herps-Launcher-0.2.0-macOS-Intel
+          path: release-files/Herps-Launcher-0.2.0-macOS-Intel.dmg
           compression-level: 0
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: Herps-Launcher-0.1.0-macOS-Apple-Silicon
-          path: release-files/Herps-Launcher-0.1.0-macOS-Apple-Silicon.dmg
+          name: Herps-Launcher-0.2.0-macOS-Apple-Silicon
+          path: release-files/Herps-Launcher-0.2.0-macOS-Apple-Silicon.dmg
           compression-level: 0
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: Herps-Launcher-0.1.0-Chainmail
+          name: Herps-Launcher-0.2.0-Chainmail
           path: release-files/herspers_rl_chainmail-0.1.0.hmod
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: Herps-Launcher-0.1.0-Guides-Checksums-Notices
+          name: Herps-Launcher-0.2.0-Guides-Checksums-Notices
           path: |
             release-files/*.md
             release-files/LICENSE
@@ -135,5 +160,54 @@ jobs:
             release-files/RLCraft-2.9.3-Local-Inspector.zip
             release-files/RELEASE_MANIFEST.json
             release-files/SHA256SUMS.txt
-            EXPORT_VERIFICATION.json
+            release-files/EXPORT_VERIFICATION.json
           if-no-files-found: error
+
+  draft:
+    needs: export
+    if: inputs.draft && github.repository == 'Zeigen-ft/Herps-Launcher' && github.ref == 'refs/heads/packaging/0.2.0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Download the individually verified exports
+        uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Check the flattened export against the release manifest
+        working-directory: assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum --strict -c SHA256SUMS.txt
+          test "$(jq -r .source_commit EXPORT_VERIFICATION.json)" = "898d92c5b3193271d38cb08ebf8d7db1b30ece1f"
+          test "$(jq -r .source_commit RELEASE_MANIFEST.json)" = "898d92c5b3193271d38cb08ebf8d7db1b30ece1f"
+      - name: Check for an existing release or tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE: 898d92c5b3193271d38cb08ebf8d7db1b30ece1f
+        working-directory: assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '[.[] | select(.tag_name=="v0.2.0")] | length')" = 0
+          test "$(gh api "repos/$GH_REPO/git/matching-refs/tags/v0.2.0" --jq 'length')" = 0
+      - name: Stage unpublished prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE: 898d92c5b3193271d38cb08ebf8d7db1b30ece1f
+        working-directory: assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create v0.2.0 --draft --prerelease --target "$SOURCE" \
+            --title "Herps Launcher 0.2.0 with optional Litematica" \
+            --notes-file RELEASE_NOTES.md \
+            Herps-Launcher-0.2.0-* Herps-Litematica-0.2.0.herpsaddon \
+            *.md LICENSE LICENSES.zip RELEASE_MANIFEST.json SHA256SUMS.txt \
+            herspers_rl_chainmail-0.1.0.hmod RLCraft-2.9.3-Local-Inspector.zip

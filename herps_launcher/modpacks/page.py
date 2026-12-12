@@ -13,6 +13,9 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QFileDialog, QFrame
 from .service import ModpackLibrary
 from .targeted_backup import create_backup, eligibility, verify_backup
 from . import chainmail
+from . import flint
+from . import gathering
+from . import woodcutting, bandage
 
 
 UNSUPPORTED = "Unsupported"
@@ -111,6 +114,62 @@ class ModpacksPage(QWidget):
         self.chainmail_button = self._button(chain_layout, "Install chainmail crafting · disabled initially…", self.install_chainmail)
         self.chainmail_button.setMaximumWidth(520)
         box.addWidget(chain_box)
+
+        flint_box = QGroupBox("Native survival remake · Stage 1: Flint Survival Starter")
+        flint_layout = QVBoxLayout(flint_box)
+        self.flint_status = QLabel()
+        self.flint_status.setWordWrap(True)
+        flint_layout.addWidget(self.flint_status)
+        self.flint_consent = QCheckBox("Confirm disposable profile and closed games/servers")
+        self.flint_consent.setMaximumWidth(520)
+        self.flint_consent.setToolTip("Install into a new named profile before creating a world. Starts OFF; enable on Mods.")
+        self.flint_consent.toggled.connect(lambda _: self.busy_changed())
+        flint_layout.addWidget(self.flint_consent)
+        self.flint_button = self._button(flint_layout, "Install flint survival starter · disabled initially…", self.install_flint)
+        self.flint_button.setMaximumWidth(520)
+        box.addWidget(flint_box)
+
+        gathering_box = QGroupBox("Native survival remake · Stage 2: Flint Gathering")
+        gathering_layout = QVBoxLayout(gathering_box)
+        self.gathering_status = QLabel()
+        self.gathering_status.setWordWrap(True)
+        gathering_layout.addWidget(self.gathering_status)
+        self.gathering_consent = QCheckBox("Confirm disposable profile and closed games/servers")
+        self.gathering_consent.setMaximumWidth(520)
+        self.gathering_consent.toggled.connect(lambda _: self.busy_changed())
+        gathering_layout.addWidget(self.gathering_consent)
+        self.gathering_button = self._button(gathering_layout,
+            "Install flint gathering · disabled initially…", self.install_gathering)
+        self.gathering_button.setMaximumWidth(520)
+        box.addWidget(gathering_box)
+
+        woodcutting_box = QGroupBox("Native survival remake · Stage 3: Woodcutting Progression")
+        woodcutting_layout = QVBoxLayout(woodcutting_box)
+        self.woodcutting_status = QLabel()
+        self.woodcutting_status.setWordWrap(True)
+        woodcutting_layout.addWidget(self.woodcutting_status)
+        self.woodcutting_consent = QCheckBox("Confirm disposable profile and closed games/servers")
+        self.woodcutting_consent.setMaximumWidth(520)
+        self.woodcutting_consent.toggled.connect(lambda _: self.busy_changed())
+        woodcutting_layout.addWidget(self.woodcutting_consent)
+        self.woodcutting_button = self._button(woodcutting_layout,
+            "Install woodcutting progression · disabled initially…", self.install_woodcutting)
+        self.woodcutting_button.setMaximumWidth(520)
+        box.addWidget(woodcutting_box)
+
+        bandage_box = QGroupBox("Native survival remake · Stage 4: Plant Fiber Bandage")
+        bandage_layout = QVBoxLayout(bandage_box)
+        self.bandage_status = QLabel()
+        self.bandage_status.setWordWrap(True)
+        bandage_layout.addWidget(self.bandage_status)
+        self.bandage_consent = QCheckBox("Confirm disposable profile and closed games/servers")
+        self.bandage_consent.setMaximumWidth(520)
+        self.bandage_consent.toggled.connect(lambda _: self.busy_changed())
+        bandage_layout.addWidget(self.bandage_consent)
+        self.bandage_button = self._button(bandage_layout,
+            "Install plant fiber bandage · disabled initially…", self.install_bandage)
+        self.bandage_button.setMaximumWidth(520)
+        box.addWidget(bandage_box)
 
         self.summary = QLabel("Playable status: unverified. Import a pack to inspect every indexed mod.")
         self.summary.setWordWrap(True)
@@ -215,6 +274,18 @@ class ModpacksPage(QWidget):
             self.chainmail_consent.blockSignals(True)
             self.chainmail_consent.setChecked(False)
             self.chainmail_consent.blockSignals(False)
+            self.flint_consent.blockSignals(True)
+            self.flint_consent.setChecked(False)
+            self.flint_consent.blockSignals(False)
+            self.gathering_consent.blockSignals(True)
+            self.gathering_consent.setChecked(False)
+            self.gathering_consent.blockSignals(False)
+            self.woodcutting_consent.blockSignals(True)
+            self.woodcutting_consent.setChecked(False)
+            self.woodcutting_consent.blockSignals(False)
+            self.bandage_consent.blockSignals(True)
+            self.bandage_consent.setChecked(False)
+            self.bandage_consent.blockSignals(False)
             self.summary.setText("Playable status: unverified. No pack analysis is selected for this profile.")
             self.status.setText(f"Profile: {profile}. Import a pack or load its retained local evidence.")
         self.binary_path.setText(self.launcher.config.get("port_pack_binary", ""))
@@ -251,6 +322,74 @@ class ModpacksPage(QWidget):
         available = not busy and valid and not installed and self.launcher.config["profile"] != "default"
         self.chainmail_consent.setEnabled(available)
         self.chainmail_button.setEnabled(available and self.chainmail_consent.isChecked())
+        installed, valid = False, True
+        try:
+            state = flint.status(self.launcher)
+            installed = state["installed"]
+            description = ("Installed · " + ("enabled" if state["enabled"] else "disabled; enable on Mods")) if installed else "Not installed"
+            self.flint_status.setText(f"Profile: {self.launcher.config['profile']} · {description}. "
+                "Flint shards, plant fiber, a knife and a hatchet; five additive recipes. "
+                "Basic Windows checks were user-reported PASS for the earlier stage-1 candidate. Keep enabled once saves exist. "
+                "This stage uses crafting-grid shards and wheat fiber; full RLCraft is unsupported.")
+        except (OSError, ValueError) as error:
+            valid = False
+            self.flint_status.setText(f"Preserve this profile and review flint content: {error}")
+        available = not busy and valid and not installed and self.launcher.config["profile"] != "default"
+        self.flint_consent.setEnabled(available)
+        self.flint_button.setEnabled(available and self.flint_consent.isChecked())
+        installed, valid = False, True
+        try:
+            state = gathering.status(self.launcher)
+            installed = state["installed"]
+            description = ("Installed · " + ("enabled" if state["enabled"] else "disabled; enable after the starter on Mods")) if installed else "Not installed"
+            self.gathering_status.setText(f"Profile: {self.launcher.config['profile']} · {description}. "
+                "Requires Stage 1 and a Stage 2 candidate. In Survival, right-click stone/cobblestone tops with flint for shards; "
+                "right-click short grass or ferns with the knife for fiber and tool wear. Needs inventory space. "
+                "Install both in an empty disposable profile. New interactions: physical gameplay NOT RUN.")
+        except (OSError, ValueError) as error:
+            valid = False
+            self.gathering_status.setText(f"Preserve this profile and review gathering content: {error}")
+        available = not busy and valid and not installed and self.launcher.config["profile"] != "default"
+        self.gathering_consent.setEnabled(available)
+        self.gathering_button.setEnabled(available and self.gathering_consent.isChecked())
+        installed, valid = False, True
+        try:
+            state = woodcutting.status(self.launcher)
+            installed = state["installed"]
+            description = ("Installed · " + ("enabled" if state["enabled"] else "disabled; enable after the starter on Mods")) if installed else "Not installed"
+            self.woodcutting_status.setText(f"Profile: {self.launcher.config['profile']} · {description}. "
+                "Survival logs require a usable Flint Hatchet or an axe in the main hand. "
+                "Requires the starter, gathering and a Stage 3 candidate. Install all three before creating a disposable world. "
+                "Leaves and dead bushes remain available for sticks. Other modes and non-logs keep vanilla behavior. "
+                "Physical progression/gameplay NOT RUN.")
+        except (OSError, ValueError) as error:
+            valid = False
+            self.woodcutting_status.setText(f"Preserve this profile and review woodcutting content: {error}")
+        available = not busy and valid and not installed and self.launcher.config["profile"] != "default"
+        self.woodcutting_consent.setEnabled(available)
+        self.woodcutting_button.setEnabled(available and self.woodcutting_consent.isChecked())
+        # No verified runtime/content validation backend exists. A static Works
+        # verdict or a carried folder can never unlock Play here.
+        self.play_button.setEnabled(False)
+        if self._dirty and self._active() and not busy and not self._scheduled:
+            self._scheduled = True
+            QTimer.singleShot(0, self._load_if_idle)
+
+        installed, valid = False, True
+        try:
+            state = bandage.status(self.launcher)
+            installed = state["installed"]
+            description = ("Installed · " + ("enabled" if state["enabled"] else "disabled; enable after the starter on Mods")) if installed else "Not installed"
+            self.bandage_status.setText(f"Profile: {self.launcher.config['profile']} · {description}. "
+                "Three Plant Fibers + string craft one bandage. Hold use for two seconds for five seconds of Regeneration I. "
+                "No food or limb healing; usable at full hunger/health and may be wasted. Vanilla paper artwork. "
+                "Requires enabled Flint Starter and the pinned installation. Physical gameplay is NOT RUN. Keep enabled once saves exist.")
+        except (OSError, ValueError) as error:
+            valid = False
+            self.bandage_status.setText(f"Preserve this profile and review bandage content: {error}")
+        available = not busy and valid and not installed and self.launcher.config["profile"] != "default"
+        self.bandage_consent.setEnabled(available)
+        self.bandage_button.setEnabled(available and self.bandage_consent.isChecked())
         # No verified runtime/content validation backend exists. A static Works
         # verdict or a carried folder can never unlock Play here.
         self.play_button.setEnabled(False)
@@ -281,6 +420,98 @@ class ModpacksPage(QWidget):
 
         self._run("Installing bundled chainmail content into the selected disposable profile…",
             lambda emit: chainmail.install(self.launcher, profile, disposable_confirmed=True, games_closed=True), completed)
+
+    def install_flint(self):
+        self.window.require_idle()
+        profile = self.launcher.config["profile"]
+        if not self.flint_consent.isChecked() or profile == "default":
+            raise ValueError("Select and explicitly confirm a fresh named disposable profile first")
+        answer = QMessageBox.warning(self, "Install native survival stage 1?",
+            f"Install Flint Survival Starter only into '{profile}'? Close all games and servers. "
+            "Use a disposable profile with no worlds. It starts OFF: enable on Mods before creating a world. "
+            "Keep it enabled after saves exist. This is an experimental starter, not the complete RLCraft pack.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Cancel)
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+
+        def completed(result):
+            self.details.setPlainText(json.dumps(result, indent=2))
+            self.status.setText(f"Installed disabled in {profile}. Open Mods, select Flint Survival Starter and enable it before creating a world.")
+            self.flint_consent.setChecked(False)
+            self.window.refresh()
+
+        self._run("Installing the native flint starter into the selected disposable profile…",
+            lambda emit: flint.install(self.launcher, profile, disposable_confirmed=True, games_closed=True), completed)
+
+    def install_gathering(self):
+        self.window.require_idle()
+        profile = self.launcher.config["profile"]
+        if not self.gathering_consent.isChecked() or profile == "default":
+            raise ValueError("Select and explicitly confirm a fresh named disposable profile first")
+        answer = QMessageBox.warning(self, "Install native survival stage 2?",
+            f"Install Flint Gathering only into '{profile}'? Close all games and servers. "
+            "Install Stage 1 first. Use a disposable profile with no worlds. It starts OFF: enable on Mods before creating a world. "
+            "Keep it enabled after saves exist. This is an experimental starter, not the complete RLCraft pack.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Cancel)
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+
+        def completed(result):
+            self.details.setPlainText(json.dumps(result, indent=2))
+            self.status.setText(f"Installed disabled in {profile}. Open Mods, enable Flint Survival Starter first, then Flint Gathering before creating a world.")
+            self.gathering_consent.setChecked(False)
+            self.window.refresh()
+
+        self._run("Installing the native gathering add-on into the selected disposable profile…",
+            lambda emit: gathering.install(self.launcher, profile, disposable_confirmed=True, games_closed=True), completed)
+
+    def install_woodcutting(self):
+        self.window.require_idle()
+        profile = self.launcher.config["profile"]
+        if not self.woodcutting_consent.isChecked() or profile == "default":
+            raise ValueError("Select and explicitly confirm a fresh named disposable profile first")
+        answer = QMessageBox.warning(self, "Install native survival stage 3?",
+            f"Install Woodcutting Progression only into '{profile}'? Close all games and servers. "
+            "Install Stages 1 and 2 first. Use a disposable profile with no worlds. It starts OFF: enable on Mods before creating a world. "
+            "Keep it enabled after saves exist. This is an experimental starter, not the complete RLCraft pack.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Cancel)
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+
+        def completed(result):
+            self.details.setPlainText(json.dumps(result, indent=2))
+            self.status.setText(f"Installed disabled in {profile}. Open Mods, enable the starter, gathering, then Woodcutting Progression before creating a world.")
+            self.woodcutting_consent.setChecked(False)
+            self.window.refresh()
+
+        self._run("Installing the native woodcutting add-on into the selected disposable profile…",
+            lambda emit: woodcutting.install(self.launcher, profile, disposable_confirmed=True, games_closed=True), completed)
+
+    def install_bandage(self):
+        self.window.require_idle()
+        profile = self.launcher.config["profile"]
+        if not self.bandage_consent.isChecked() or profile == "default":
+            raise ValueError("Select and explicitly confirm a fresh named disposable profile first")
+        answer = QMessageBox.warning(self, "Install native survival stage 4?",
+            f"Install Plant Fiber Bandage only into '{profile}'? Close all games and servers. "
+            "Install Flint Survival Starter first. Use a disposable profile with no worlds. It starts OFF: enable on Mods before creating a world. "
+            "Keep it enabled after saves exist. This is an experimental starter, not the complete RLCraft pack.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Cancel)
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+
+        def completed(result):
+            self.details.setPlainText(json.dumps(result, indent=2))
+            self.status.setText(f"Installed disabled in {profile}. Open Mods, enable Flint Starter, then Plant Fiber Bandage before creating a world.")
+            self.bandage_consent.setChecked(False)
+            self.window.refresh()
+
+        self._run("Installing the native bandage package into the selected disposable profile…",
+            lambda emit: bandage.install(self.launcher, profile, disposable_confirmed=True, games_closed=True), completed)
 
     def _run(self, label, function, done):
         self.window.require_idle()

@@ -166,6 +166,16 @@ def engine_patch_provenance(source, project):
     summary = {"modified": True, "upstream_commit": lock["commit"],
                "patches_sha256": patch_hash, "prepared_tree_sha256": stamp["tree_sha256"],
                "provenance_file": "engine-patches.json"}
+    # Advertise this opt-in interaction only for an engine carrying both parts
+    # of the verified implementation, never just a content/launcher update.
+    gathering = "crates/horizon-client/src/game/herspers_gathering"
+    if {gathering + ".rs", gathering + "_rules.rs", "crates/horizon-client/src/game.rs",
+            "crates/horizon-client/src/game/native_hooks.rs"} <= seen:
+        summary["native_features"] = ["rlcraft-gathering-1"]
+    woodcutting = "crates/horizon-client/src/game/herspers_woodcutting"
+    if {woodcutting + ".rs", woodcutting + "_rules.rs", "crates/horizon-client/src/game.rs",
+            "crates/horizon-client/src/game/native_hooks.rs"} <= seen:
+        summary.setdefault("native_features", []).append("rlcraft-woodcutting-1")
     return summary, {"schema": 1, "preparation": stamp, "patches": manifest}
 
 
@@ -194,6 +204,7 @@ def assemble(source, binaries, arch, output, stage_only=False):
         staged = Path(scratch) / APP_NAME
         macos = staged / "Contents/MacOS"
         resources = staged / "Contents/Resources"
+        game_icon = checked_file(source / "packaging/icons/horizon.icns")
         macos.mkdir(parents=True)
         resources.mkdir()
         for name in BINARIES:
@@ -242,7 +253,9 @@ def assemble(source, binaries, arch, output, stage_only=False):
                   if stage_only else
                   "Packaged on macOS with ad hoc signatures. Not notarized; gameplay has not been verified.\n")
         (resources / "BUILD-STATUS.txt").write_text(status + "Game resources are not included; run prepare.command first.\n")
+        shutil.copy2(game_icon, resources / "HerspersMinecraft.icns")
         info = {"CFBundleName": "Herspers Minecraft", "CFBundleDisplayName": "Herspers Minecraft",
+                "CFBundleIconFile": "HerspersMinecraft.icns",
                 "CFBundleIdentifier": "dev.herspers.minecraft", "CFBundleExecutable": "herspers-minecraft",
                 "CFBundlePackageType": "APPL", "CFBundleInfoDictionaryVersion": "6.0",
                 "CFBundleShortVersionString": PRODUCT_VERSION, "CFBundleVersion": "203",

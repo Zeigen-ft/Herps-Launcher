@@ -59,8 +59,12 @@ def build_port_pack(host_target: str) -> tuple[Path, dict]:
     """
     if host_target not in ("x86_64-pc-windows-msvc", "aarch64-apple-darwin", "x86_64-apple-darwin"):
         raise ValueError("port-pack packaging requires a supported Windows/macOS target")
-    prepared = subprocess.run([sys.executable, str(ROOT / "tools/prepare_upstream.py")],
-                              cwd=ROOT, check=True, capture_output=True, text=True)
+    try:
+        prepared = subprocess.run([sys.executable, str(ROOT / "tools/prepare_upstream.py")],
+                                  cwd=ROOT, check=True, capture_output=True, text=True)
+    except subprocess.CalledProcessError as error:
+        raise ValueError(f"Pinned engine preparation failed ({error.returncode}):\n"
+                         f"{error.stdout or ''}\n{error.stderr or ''}") from error
     source = Path(prepared.stdout.strip()).resolve()
     stamp = json.loads((source / ".herspers-prepared.json").read_text(encoding="utf-8"))
     if stamp.get("upstream", {}).get("commit") != REVISION or stamp["upstream"].get("rust_toolchain") != RUST:
@@ -93,23 +97,51 @@ def build_port_pack(host_target: str) -> tuple[Path, dict]:
 
 def pyinstaller_command(output: Path, build: Path, helper: Path, port_pack: Path, host_target: str) -> list:
     from tools.build_rlcraft_chainmail import build as build_chainmail
+    from tools.build_rlcraft_flint import build as build_flint
+    from tools.build_rlcraft_gathering import build as build_gathering
+    from tools.build_rlcraft_woodcutting import build as build_woodcutting
+    from tools.build_rlcraft_bandage import build as build_bandage
     from herps_launcher.modpacks.chainmail import PACKAGE_NAME
+    from herps_launcher.modpacks.flint import PACKAGE_NAME as FLINT_PACKAGE
+    from herps_launcher.modpacks.gathering import PACKAGE_NAME as GATHERING_PACKAGE
+    from herps_launcher.modpacks.woodcutting import PACKAGE_NAME as WOODCUTTING_PACKAGE
+    from herps_launcher.modpacks.bandage import PACKAGE_NAME as BANDAGE_PACKAGE
     content = ROOT / ".cache/targeted-content"
     build_chainmail(content)
+    build_flint(content)
+    build_gathering(content)
+    build_woodcutting(content)
+    build_bandage(content)
     command = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--onedir",
         "--name", "Herps Launcher", "--paths", ROOT, "--distpath", output, "--workpath", build / "work", "--specpath", build,
         "--add-binary", f"{helper}{os.pathsep}.", "--add-binary", f"{port_pack}{os.pathsep}.",
         "--collect-submodules", "herps_launcher.javamods", "--collect-submodules", "herps_launcher.modpacks",
         "--add-data", f"{content / PACKAGE_NAME}{os.pathsep}targeted-content",
+        "--add-data", f"{content / FLINT_PACKAGE}{os.pathsep}targeted-content",
+        "--add-data", f"{content / GATHERING_PACKAGE}{os.pathsep}targeted-content",
+        "--add-data", f"{content / WOODCUTTING_PACKAGE}{os.pathsep}targeted-content",
+        "--add-data", f"{content / BANDAGE_PACKAGE}{os.pathsep}targeted-content",
         "--hidden-import", "PySide6.QtTest", "--copy-metadata", "PySide6-Essentials", "--copy-metadata", "shiboken6"]
     # Opt-in delivered workflow verification on every supported target.
     command += ["--paths", ROOT / "packaging", "--hidden-import", "phase5c_acceptance",
+                "--hidden-import", "flint_acceptance",
+                "--hidden-import", "gathering_acceptance",
+                "--hidden-import", "woodcutting_acceptance",
+                "--hidden-import", "bandage_acceptance",
                 "--hidden-import", "herps_entry", "--hidden-import", "unittest.mock",
                 "--hidden-import", "tools.make_javamods_fixtures",
                 "--hidden-import", "tools.make_modpack_fixtures"]
     for name in ("test_javamods_ui.py", "test_modpacks_ui.py",
                  "test_javamods_library.py", "test_modpacks_service.py"):
         command += ["--add-data", f"{ROOT / 'tests' / name}{os.pathsep}phase5c-tests"]
+    for name in ("test_rlcraft_flint.py", "test_rlcraft_flint_ui.py"):
+        command += ["--add-data", f"{ROOT / 'tests' / name}{os.pathsep}flint-tests"]
+    for name in ("test_rlcraft_gathering.py", "test_rlcraft_gathering_ui.py"):
+        command += ["--add-data", f"{ROOT / 'tests' / name}{os.pathsep}gathering-tests"]
+    for name in ("test_rlcraft_woodcutting.py", "test_rlcraft_woodcutting_ui.py"):
+        command += ["--add-data", f"{ROOT / 'tests' / name}{os.pathsep}woodcutting-tests"]
+    for name in ("test_rlcraft_bandage.py", "test_rlcraft_bandage_ui.py"):
+        command += ["--add-data", f"{ROOT / 'tests' / name}{os.pathsep}bandage-tests"]
     if host_target.endswith("apple-darwin"):
         command += ["--osx-bundle-identifier", "io.herspers.herps-launcher", "--target-architecture", "arm64" if host_target.startswith("aarch64") else "x86_64"]
         if os.environ.get("HERPS_CODESIGN_IDENTITY"):
@@ -144,6 +176,12 @@ def copy_documentation(output: Path):
         shutil.copy2(ROOT / name, output / name)
     shutil.copy2(ROOT / "upstream.lock.json", output / "upstream.lock.json")
     shutil.copytree(ROOT / "content/rlcraft_chainmail", output / "content/rlcraft_chainmail")
+    shutil.copytree(ROOT / "content/rlcraft_flint", output / "content/rlcraft_flint")
+    shutil.copytree(ROOT / "content/rlcraft_gathering", output / "content/rlcraft_gathering")
+    shutil.copytree(ROOT / "native/rlcraft_gathering", output / "native/rlcraft_gathering")
+    shutil.copytree(ROOT / "content/rlcraft_woodcutting", output / "content/rlcraft_woodcutting")
+    shutil.copytree(ROOT / "native/rlcraft_woodcutting", output / "native/rlcraft_woodcutting")
+    shutil.copytree(ROOT / "content/rlcraft_bandage", output / "content/rlcraft_bandage")
     shutil.copy2(ROOT / "LICENSE", output / "LICENSE")
     shutil.copy2(ROOT / "LICENSE", output / "LICENSE-HERPS.txt")
     for source, destination in (("HERPS-LAUNCHER.md", "START-HERE.txt"),
