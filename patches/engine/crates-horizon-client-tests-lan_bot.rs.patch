@@ -1,0 +1,23 @@
+--- a/crates/horizon-client/tests/lan_bot.rs
++++ b/crates/horizon-client/tests/lan_bot.rs
+@@ -1004,6 +1004,8 @@
+     s.world
+         .block_entities
+         .insert(key, BlockEntity::Chest(items.clone()));
++    // A real tick holds outgoing packets during guest interaction.
++    let holding = horizon_client::lan::Holding::start();
+     s.hub.open_container(
+         conn,
+         "minecraft:generic_9x3",
+@@ -1029,7 +1031,10 @@
+             }
+         }
+     };
+-    let mut bot = run(&mut s, move || content(&mut bot).map(|()| bot));
++    // Without advancing the server or ending the hold, the bot must
++    // already receive the window and the correct initial contents.
++    content(&mut bot).unwrap();
++    drop(holding);
+     // The client predicted picking up the diamonds.
+     let click = play::ContainerClick {
+         container: window,

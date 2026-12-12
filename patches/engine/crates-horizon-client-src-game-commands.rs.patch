@@ -1,0 +1,147 @@
+--- a/crates/horizon-client/src/game/commands.rs
++++ b/crates/horizon-client/src/game/commands.rs
+@@ -135,6 +135,19 @@
+     };
+     i32::try_from(id).ok()
+ }
++// These selectors can discard unrelated storage before resolving entity IDs. Filters
++// that can initialize UUIDs, visit another level or consume RNG keep their original order.
++fn narrow_selector_type(s: &Selector) -> Option<&str> {
++    if !s.scores.is_empty() || !s.teams.is_empty() || !s.nbt.is_empty() || !s.predicates.is_empty()
++    {
++        return None;
++    }
++    s.types.iter().find_map(|(id, negated)| {
++        (!negated && matches!(id.as_str(), "minecraft:player" | "minecraft:marker"))
++            .then_some(id.as_str())
++    })
++}
++
+ impl Game<'_> {
+     /// Commands.performCommand for a line without its slash.
+     pub(super) fn run_command(&mut self, command: &str) -> bool {
+@@ -621,7 +634,8 @@
+         // A selector with a spatial constraint reaches the level the command
+         // runs in only; an unbounded one reaches every loaded level
+         // (EntitySelector.findEntities).
+-        let dims = if s.world_limited() {
++        let narrow = narrow_selector_type(s);
++        let dims = if s.kind == 's' || s.world_limited() {
+             vec![source_dim]
+         } else {
+             self.loaded_dims()
+@@ -634,7 +648,30 @@
+                 candidates.append(&mut source_candidates);
+             }
+             if s.kind != 's' {
+-                candidates.extend(self.level_candidates());
++                if let Some(id) = narrow {
++                    // Both players and generic entities can be in the source list. The
++                    // level's only data-defined type IDs are on mobs and other entities.
++                    let path = id.strip_prefix("minecraft:").unwrap_or(id);
++                    candidates.extend(
++                        self.mobs
++                            .iter()
++                            .filter(|m| {
++                                let kind = m.kind.id.as_str();
++                                m.death_time == 0
++                                    && (kind == id
++                                        || kind.strip_prefix(':').unwrap_or(kind) == path)
++                            })
++                            .map(|m| Target::Mob(m.id)),
++                    );
++                    candidates.extend(
++                        self.others
++                            .iter()
++                            .filter(|o| o.kind == id)
++                            .map(|o| Target::Other(o.id)),
++                    );
++                } else {
++                    candidates.extend(self.level_candidates());
++                }
+             }
+             out.extend(self.select_in_level(candidates, s, origin));
+             if let Some(back) = back {
+@@ -672,7 +709,9 @@
+             .into_iter()
+             .filter_map(|t| {
+                 let p = self.target_position(t)?;
+-                let ty = self.target_type(t);
++                let ty = (!s.types.is_empty())
++                    .then(|| self.target_type(t))
++                    .unwrap_or_default();
+                 // type=: every positive must match, no negative may match.
+                 for (want, neg) in &s.types {
+                     let matches = if let Some(tag) = want.strip_prefix('#') {
+@@ -698,7 +737,7 @@
+                         return None;
+                     }
+                 }
+-                if !passing.contains(&t) {
++                if passing.as_ref().is_some_and(|set| !set.contains(&t)) {
+                     return None;
+                 }
+                 let player = match t {
+@@ -727,16 +766,18 @@
+                     return None;
+                 }
+                 // x_rotation is the pitch, y_rotation the yaw (getXRot, getYRot).
+-                let [yaw, pitch] = self.target_rotation(t);
+-                if let Some(range) = s.x_rotation
+-                    && !rotation_in(range, pitch)
+-                {
+-                    return None;
+-                }
+-                if let Some(range) = s.y_rotation
+-                    && !rotation_in(range, yaw)
+-                {
+-                    return None;
++                if s.x_rotation.is_some() || s.y_rotation.is_some() {
++                    let [yaw, pitch] = self.target_rotation(t);
++                    if let Some(range) = s.x_rotation
++                        && !rotation_in(range, pitch)
++                    {
++                        return None;
++                    }
++                    if let Some(range) = s.y_rotation
++                        && !rotation_in(range, yaw)
++                    {
++                        return None;
++                    }
+                 }
+                 if s.delta.iter().any(Option::is_some) {
+                     let d = s.delta.map(|v| v.unwrap_or(0.0));
+@@ -3545,3 +3586,33 @@
+         assert_eq!(non_player_entity_id(Target::Mob(u32::MAX - 4096)), None);
+     }
+ }
++
++#[cfg(test)]
++mod server_selector_tests {
++    use super::*;
++    use horizon_client::command::{Registries, selector};
++
++    #[test]
++    fn parsed_selectors_keep_side_effects_and_type_overrides() {
++        for (input, expected) in [
++            ("@a", Some("minecraft:player")),
++            ("@p[distance=..10]", Some("minecraft:player")),
++            ("@r", Some("minecraft:player")),
++            ("@a[type=zombie]", None),
++            ("@e[type=marker,tag=herps_dl]", Some("minecraft:marker")),
++            ("@e[type=!marker]", None),
++            ("@e[type=#test:targets]", None),
++            ("@a[scores={test=1}]", None),
++            ("@a[team=blue]", None),
++            ("@a[nbt={}]", None),
++            ("@a[predicate=test:random]", None),
++            ("@s", None),
++            ("@n", None),
++            ("@e", None),
++        ] {
++            let parsed =
++                selector::parse(&mut Reader::new(input), &Registries::default(), true).unwrap();
++            assert_eq!(narrow_selector_type(&parsed), expected, "{input}");
++        }
++    }
++}

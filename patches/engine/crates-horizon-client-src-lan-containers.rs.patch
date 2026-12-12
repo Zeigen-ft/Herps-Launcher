@@ -1,0 +1,11 @@
+--- a/crates/horizon-client/src/lan/containers.rs
++++ b/crates/horizon-client/src/lan/containers.rs
+@@ -265,4 +265,8 @@
+             hidden: Vec::new(),
+         });
+         self.send_menu_content(i, items);
++        // Hand the window and its initial slots to this player's writer before
++        // simulation and chunk encoding. flush preserves the existing FIFO,
++        // including a previous tick still on the post thread.
++        self.guests[i].sender.flush();
+     }

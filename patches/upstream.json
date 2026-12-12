@@ -40,7 +40,7 @@
     {
       "path": "crates/horizon-client/src/game.rs",
       "before_sha256": "de63b396454bbd394d4f3ca72fe0a54b83e3c0171cab6aca73b94bcd9c0de1bf",
-      "after_sha256": "3ceb6291d69374a78d7fc09222d990a1f1df5abfea60724369c69bd34e0950ad",
+      "after_sha256": "71cb4158f522ed1a9ad01dca378f1c16608520fc585036587a3a25137ad5154d",
       "patch": "engine/crates-horizon-client-src-game.rs.patch"
     },
     {
@@ -282,6 +282,42 @@
       "before_sha256": null,
       "after_sha256": "4884e1988da72fcc1096cb7bc2c23b4dd07fe941f8cdaf40a7268e51d63d97d2",
       "patch": "engine/crates-horizon-client-src-game-litematic.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/src/lan/containers.rs",
+      "before_sha256": "26b5edf42c270db64c0d37dc55de30f2d6ff3d1fdcc98fe2c9033ec99c864227",
+      "after_sha256": "2f9bc5b983038d6c4c4bef6728bc62954cbe6aa07a003d08cc3a0ce01ed8feac",
+      "patch": "engine/crates-horizon-client-src-lan-containers.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/src/lan/hub.rs",
+      "before_sha256": "80bf5c9f714d3a80c27e88561e9ddeea8a5e6479610d507ae96df2a7e8ebe06c",
+      "after_sha256": "52cfcf6adf82cc970badc5a25aea44670089d7d86664e1b889b5103c733a3a68",
+      "patch": "engine/crates-horizon-client-src-lan-hub.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/tests/lan_bot.rs",
+      "before_sha256": "bd2b53245c1deeae4613f35539e6818596040c56a4a70f7e9796c711e8e68bc5",
+      "after_sha256": "00f33720fdce9a48a3a8e5680077469afcd5b6820940109c4637dcbba02a2b4a",
+      "patch": "engine/crates-horizon-client-tests-lan_bot.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/src/game/commands.rs",
+      "before_sha256": "af8cc9677353329e86897d7e1ea98dfc6d32b6a230df471f8ce76d801b95cf69",
+      "after_sha256": "ff1eeedaa2126c51eb8d3521cc995d034d50567fc5cb747ac2bde27a0817eb17",
+      "patch": "engine/crates-horizon-client-src-game-commands.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/src/game/scoreboard.rs",
+      "before_sha256": "76d0f18f777569c4b1e127e613e1e18a9c42253d07ba5c9d44f5d3f441ec4973",
+      "after_sha256": "e54232d01e477cf90c553a46caec7c9c209662f76da53e64617d051c032ca606",
+      "patch": "engine/crates-horizon-client-src-game-scoreboard.rs.patch"
+    },
+    {
+      "path": "crates/horizon-client/src/game/creatures.rs",
+      "before_sha256": "a5626e577012c4c761ffee45497e16faa4c83907444460a09c09c5dcbb53cbf3",
+      "after_sha256": "23cf0fc8a88d9005491789e1f982d51a5147eb428fe7c9234af1bc216468a4b7",
+      "patch": "engine/crates-horizon-client-src-game-creatures.rs.patch"
     }
   ]
 }
