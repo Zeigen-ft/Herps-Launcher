@@ -25,6 +25,11 @@ manual-backup replacement. They do not establish whole-pack compatibility.
 
 ## View a Litematica schematic
 
+For direct in-game loading or if `/lite load` reports an unknown command,
+use [the separate native mod](../../native/litematica/README.md). Install
+it from **Mods** and press **M** in a world. The launcher viewer below is
+optional for that workflow.
+
 On Herps Launcher 0.2.0 download the optional `Herps-Litematica-0.2.0.herpsaddon`
 file. Choose **Java Mods → Install Litematica…** and select it once for all profiles.
 The launcher checks the file against its built-in SHA-256 on every use.

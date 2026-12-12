@@ -38,6 +38,11 @@ Use **Herps Launcher → PLAY** for launcher-managed profiles.
 ## Profiles, mods and multiplayer
 
 - **Profiles:** create/select them on Home. Keep existing worlds backed up.
+- **In-game schematics:** [Herps Litematica 0.3.0](native/litematica/README.md)
+  is a standalone `.hnmod`. Import it under **Mods**, enable it and rebuild.
+  Press **M** in single-player or multiplayer to open a local `.litematic`.
+  To package it from this checkout, run `python tools/build_litematica_native.py`
+  with Python 3.11 or newer. The output is in `dist/native/`.
 - **Native mods:** use Mods and follow each package's profile requirements.
   [Chainmail Plate and Boots](INSTALLATION.md#test-chainmail-plate-and-boots)
   starts disabled and requires an explicitly selected fresh disposable profile.
