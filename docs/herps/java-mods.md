@@ -23,6 +23,65 @@ The [targeted FunCraft/RLCraft reports](../targeted-porting/TARGETED_PORTING_PLA
 record exact-input inventory, missing rights/runtime evidence and one limited
 manual-backup replacement. They do not establish whole-pack compatibility.
 
+## View a Litematica schematic
+
+On Herps Launcher 0.2.0 download the optional `Herps-Litematica-0.2.0.herpsaddon`
+file. Choose **Java Mods → Install Litematica…** and select it once for all profiles.
+The launcher checks the file against its built-in SHA-256 on every use.
+To remove it, close the launcher and delete only that file from the
+`herps-launcher` folder inside your support directory. Staged plans stay in
+their individual game folders. No Java mod or schematic is bundled.
+
+Choose **Java Mods → Open Litematica schematic…**
+and pick a local `.litematic` file. The viewer runs independently of Fabric,
+MaLiLib and the port-pack backend. You can leave it open while using the launcher.
+
+Choose a region and enter the schematic origin in world coordinates. Layer 1
+is the bottom of the region, including regions selected in a negative direction.
+Move the layer slider and hover over a cell to see its coordinates and block
+properties. Select a block in the table to highlight it. The table counts
+non-air block positions per layer and region. For example, both halves of a
+bed count separately.
+
+The viewer reads gzip-compressed format versions 4–7 with packed block palettes.
+It shows each region independently. Counts include block states only. Entities,
+container contents, sign text, scheduled ticks and other block entity data are
+excluded from placement.
+
+### Use the guide in single-player or on a server
+
+Use a client built with these engine patches. For multiplayer placement use
+a Horizon dedicated server or LAN host with command batches enabled. Rebuild
+the host with this revision for per-batch feedback and Creative checks.
+The original Fabric JAR and MaLiLib are unnecessary for this native workflow.
+
+1. Choose the region, origin and starting layer, then click **Stage region**
+   for the active profile. This replaces that profile's `herps-litematic.json`
+   with a snapshot of one region (up to 1,048,576 cells and 8 MiB).
+2. Launch with **PLAY** or join a server from the same profile. **Clean startup**
+   uses a separate folder and cannot see the staged region. Type `/lite load`
+   in chat once you join the world. Repeat after staging a new
+   snapshot, changing worlds or respawning. `/lite here` moves the region's
+   lowest X/Y/Z corner to your feet for this session.
+3. Use `/lite up`, `/lite down` or `/lite layer 7` to change layers. The guide
+   outlines missing blocks in cyan, mismatched states in red and unrecognized
+   states in gold. Matching blocks disappear from the guide. The view covers
+   loaded cells up to 16 blocks away along X and Z. `/lite status` recounts
+   nearby blocks. `/lite off` clears the active guide.
+4. To place blocks, use Creative mode with commands enabled (permission level
+   2 or higher on a server). Stay within 16 blocks of the layer's Y coordinate.
+   Back up the world first. `/lite paste` previews
+   the nearby missing blocks on the selected layer. Review the count and
+   location, then type `/lite paste confirm` to modify the world. Changing
+   layers or moving the guide cancels the preview. There is no automatic undo.
+
+The client sends placement commands only after confirmation. A Horizon server
+runs them as the requesting player, checks the dimension, Creative mode and
+air at each target, and applies strict block states. Server permissions, queued
+work, unloaded chunks or subsequent block updates can affect the result.
+Use `/lite status` again after the world updates. On servers without Horizon
+command batches, the client still offers the local guide.
+
 ## Prepare the source launcher
 
 Run the source launcher with Python 3.12 and the pinned

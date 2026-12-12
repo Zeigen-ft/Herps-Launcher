@@ -1,0 +1,12 @@
+--- a/crates/horizon-client/src/game/chat.rs
++++ b/crates/horizon-client/src/game/chat.rs
+@@ -869,6 +869,9 @@
+             return;
+         }
+         self.ui.chat.add_recent(message);
++        if self.litematic_command(message) {
++            return;
++        }
+         // On a server (single player's own included) the server runs it,
+         // unless a client mod owns the command.
+         if self.remote.is_some() {
