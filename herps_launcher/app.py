@@ -353,12 +353,9 @@ class Window(QMainWindow):
 
     def multiplayer_page(self):
         box = self.page("Multiplayer", "Connect both PCs to Tailscale. Type stop in the host console to save and shut down.")
-        hosts = QHBoxLayout()
-        self.button(hosts, "Host regular server", self.host)
+        self.button(box, "Host regular server", self.host)
         if platform.system() == "Windows":
-            self.button(hosts, "Host performance server", self.host_performance_server)
-        box.addLayout(hosts)
-        if platform.system() == "Windows":
+            self.button(box, "Host performance server", self.host_performance_server)
             self.performance_info = QLabel()
             self.performance_info.setWordWrap(True)
             self.performance_info.setTextFormat(Qt.TextFormat.PlainText)
