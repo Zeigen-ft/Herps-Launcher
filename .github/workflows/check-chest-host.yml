@@ -38,6 +38,9 @@ jobs:
           if ($LASTEXITCODE -eq 0) { throw 'Accepted a missing world' }
           New-Item -ItemType Directory -Path "$server/My world" | Out-Null
           Set-Content "$server/My world/level.dat" 'test'
-          & $starter $report
-          if ($LASTEXITCODE -ne 0) { throw 'Valid existing-world check failed' }
+          $details = & $starter $report 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            foreach ($line in $details) { Write-Host "::error::$line" }
+            throw 'Valid existing-world check failed'
+          }
           if ((Get-Content "$server/My world/level.dat") -ne 'test') { throw 'Save altered' }
