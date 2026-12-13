@@ -1,0 +1,61 @@
+name: Standalone Herps mod installer
+on:
+  push:
+    branches: [fix/litematica-mod-only]
+    paths: ['packaging/install_litematica.py', 'tools/test_prebuilt_install.py', '.github/workflows/mod-installer.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Fetch verified multiplayer RC1 package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/14704388132/zip" > rc1.zip
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash rc1.zip).Hash -ne '1c8616aa67d1f6b83472cb17696fa6154f64d7cbd3adb661c04460bf8775de8a') { throw 'RC1 archive verification failed' }
+          python -m zipfile -e rc1.zip rc1
+          $portable = Get-ChildItem 'rc1/*.zip'
+          if ($portable.Count -ne 1) { throw 'Expected one portable package' }
+          python -m zipfile -e $portable.FullName base
+      - name: Fetch verified precompiled guide
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/16672559019/zip" > guide.zip
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash guide.zip).Hash -ne '3090c24ba8519d0789a1fabbc5a30b63716dd003cbf3d6eac7c9c20b3a7d09d7') { throw 'Guide archive verification failed' }
+          python -m zipfile -e guide.zip guide
+      - uses: actions/checkout@v5
+        with:
+          ref: a78f9d572568baa6b359582f839bf7ea39bbcede
+          path: original
+          persist-credentials: false
+      - name: Test the prebuilt mod with the original launcher
+        shell: pwsh
+        run: |
+          Move-Item guide payload
+          Rename-Item payload/horizon-client.exe client.bin
+          $result = python tools/test_prebuilt_install.py 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            foreach ($line in ($result | Select-Object -Last 8)) { Write-Host "::error::$line" }
+            exit 1
+          }
+      - run: python -m pip install pyinstaller==6.12.0
+      - name: Build one mod installer without a launcher
+        run: python -m PyInstaller --onefile --windowed --paths original --paths . --name Install-Herps-Litematica --add-data "payload:payload" packaging/install_litematica.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Herps-Litematica-0.5.0-Mod-Only
+          path: dist/Install-Herps-Litematica.exe
+          if-no-files-found: error
