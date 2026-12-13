@@ -1,0 +1,43 @@
+name: Verify existing-world Windows starter
+on:
+  push:
+    branches: [fix/server-chest-latency]
+    paths: ['packaging/windows/Start-Chest-Fix.cmd', '.github/workflows/check-chest-host.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the exact package and a disposable server path without launching a server
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HERPS_CHECK_ONLY: '1'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'Herps Test'
+          $server = Join-Path $env:RUNNER_TEMP 'Example server'
+          $reports = Join-Path $server 'reports'
+          New-Item -ItemType Directory -Path $reports, $env:LOCALAPPDATA | Out-Null
+          $zip = 'packaging/windows/Herspers-Minecraft-Windows-x64.zip'
+          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/16627027082/zip" > $zip
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to retrieve Windows artifact' }
+          $report = Join-Path $reports 'perf-example.txt'
+          Set-Content $report 'test'
+          Set-Content "$server/server.properties" -Value 'level-name=My world','server-port=25579' -Encoding ascii
+          Set-Content "$server/eula.txt" 'eula=false'
+          $starter = '.\packaging\windows\Start-Chest-Fix.cmd'
+          & $starter $report
+          if ($LASTEXITCODE -eq 0) { throw 'Accepted a missing world' }
+          New-Item -ItemType Directory -Path "$server/My world" | Out-Null
+          Set-Content "$server/My world/level.dat" 'test'
+          & $starter $report
+          if ($LASTEXITCODE -ne 0) { throw 'Valid existing-world check failed' }
+          if ((Get-Content "$server/My world/level.dat") -ne 'test') { throw 'Save altered' }
