@@ -1,5 +1,7 @@
 # Quick start
 
+**Windows 3.0.0** · Follow the [Dual Host and Felled setup guide](docs/HERPS-3.md) for this build. Older package instructions below refer to previous releases.
+
 Herps Launcher manages profiles and starts the native Herspers Minecraft client.
 Packages are prerelease candidates. Minecraft resources are not included.
 

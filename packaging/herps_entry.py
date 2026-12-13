@@ -114,6 +114,19 @@ if __name__ == "__main__":
                     if Path(launcher.command(clean=True)[0]) != stock:
                         raise ValueError("Clean startup did not select the original client")
                     report["litematica_verified"] = True
+                felled = Path(sys.executable).parent / "felled/Herspers-Minecraft"
+                if felled.is_dir():
+                    from herps_launcher.core import Installation
+                    if window.windowIcon().isNull():
+                        raise ValueError("Missing Herps app icon")
+                    runtime = Installation.inspect(felled)
+                    Installation.inspect(felled.parents[1] / "performance-server")
+                    launcher.set_schematic_enabled(False)
+                    launcher.switch_installation(runtime, launcher.config.get("native_source", ""))
+                    for args in ((), ("100.80.12.34:25565", "Guest")):
+                        if Path(launcher.command(*args)[0]) != runtime.binary("horizon-client"):
+                            raise ValueError("Felled client selection failed")
+                    report["felled_verified"] = True
                 for i, button in enumerate(window.nav):
                     QTest.mouseClick(button, __import__("PySide6.QtCore", fromlist=["Qt"]).Qt.MouseButton.LeftButton)
                     app.processEvents()

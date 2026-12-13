@@ -58,6 +58,8 @@ def main():
         Installation.inspect(server)
         shutil.copytree(server, folder / "performance-server")
     report = smoke(folder / "Herps Launcher.exe", output.parent)
+    if felled.is_dir() and not report.get("felled_verified"):
+        raise ValueError("Frozen launcher did not validate the bundled Felled runtime")
     if payload and not report.get("litematica_verified"):
         raise ValueError("Frozen launcher did not select the verified schematic client")
 

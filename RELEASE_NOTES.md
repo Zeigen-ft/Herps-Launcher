@@ -1,4 +1,16 @@
-# Herps Launcher 0.1.0 — prerelease candidate
+# Herps Launcher 3.0.0 for Windows x64
+
+[Getting started](docs/HERPS-3.md) · [Custom launcher icon](packaging/icons/herps.svg)
+
+* Install side by side with previous versions. Existing profiles, game selection and performance server settings are shared.
+* Switch to the Felled Fix3 client in Settings. The performance server uses its own program and world selection.
+* Use separate regular and performance hosting buttons, review the chosen performance world and port, and join over Tailscale.
+* New profiles start on the standard client. Enable the optional Litematica guide on Home.
+* Resize Settings without flattening its controls. Review mod source and live game logs directly in the launcher.
+
+## Previous release history
+
+## Herps Launcher 0.1.0 — prerelease candidate
 
 Official home: https://github.com/Zeigen-ft/Herps-Launcher
 

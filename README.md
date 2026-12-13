@@ -1,5 +1,7 @@
 # Herps Launcher
 
+**Windows 3.0.0** · Follow the [Dual Host and Felled setup guide](docs/HERPS-3.md) for this build. Older package instructions below refer to previous releases.
+
 A desktop launcher for the native Rust **Herspers Minecraft** client, with
 profiles, saves and supported native content. Targets **Minecraft Java Edition
 26.3 resources**. Current packages are **prerelease candidates**.

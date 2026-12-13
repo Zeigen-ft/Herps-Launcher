@@ -565,7 +565,7 @@ class Launcher:
         self.save()
 
     def command(self, server="", name="", clean=False):
-        return self._command(self.installation(), server, name, clean)
+        return self._command(None, server, name, clean)
 
     def _command(self, installation, server, name, clean):
         from .modpacks.chainmail import protect_launch
@@ -578,6 +578,8 @@ class Launcher:
         protect_woodcutting(self)
         from .modpacks.bandage import protect_launch as protect_bandage
         protect_bandage(self)
+        if installation is None:
+            installation = self.installation()
         executable = installation.binary("horizon-client") if clean else self.native_binary() or installation.binary("horizon-client")
         args = [str(executable), "--resources", str(self.support / "resources" / GAME), "--game-dir", str(self.game), "--home", str(self.support)]
         if server:

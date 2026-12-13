@@ -1,5 +1,7 @@
 # Complete installation and user guide
 
+**Windows 3.0.0** · Follow the [Dual Host and Felled setup guide](docs/HERPS-3.md) for this build. Older package instructions below refer to previous releases.
+
 **Herspers Minecraft Launcher / Herps Launcher 0.1.0 — prerelease candidate**
 
 Official home: [Zeigen-ft/Herps-Launcher](https://github.com/Zeigen-ft/Herps-Launcher).
