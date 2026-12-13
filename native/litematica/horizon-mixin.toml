@@ -1,0 +1,91 @@
+[mod]
+id = "herps_litematic"
+version = "0.5.0"
+
+[compatibility]
+horizon_revision = "7301f6fdd7f470b11317276e7a11b4dc615c137a"
+
+[[module]]
+id = "guide"
+file = "crates/horizon-client/src/game.rs"
+name = "herps_schematic"
+source = "guide.rs"
+
+[[injection]]
+id = "commands"
+target = "horizon_client::game::native_hooks::Game<'_>::native_commands"
+kind = "HEAD"
+helper = "commands.rs"
+bindings = [{ name = "commands", ty = "&mut Vec<&'static str>", value = "&mut *commands" }]
+
+[[injection]]
+id = "chat"
+target = "horizon_client::game::chat::Game<'_>::handle_chat_input"
+kind = "HEAD"
+helper = "chat.rs"
+cancellable = true
+bindings = [
+    { name = "game", ty = "&mut crate::game::Game<'_>", value = "&mut *self" },
+    { name = "message", ty = "&str", value = "message" }
+]
+
+[[injection]]
+id = "keys"
+target = "horizon_client::game::native_hooks::Game<'_>::native_key"
+kind = "HEAD"
+helper = "keys.rs"
+bindings = [
+    { name = "game", ty = "&mut crate::game::Game<'_>", value = "&mut *self" },
+    { name = "key", ty = "&str", value = "key" },
+    { name = "pressed", ty = "bool", value = "pressed" }
+]
+
+[[injection]]
+id = "outlines"
+target = "horizon_client::game::structure_blocks::Game<'_>::bounding_box_gizmos"
+kind = "HEAD"
+helper = "outlines.rs"
+bindings = [
+    { name = "game", ty = "&crate::game::Game<'_>", value = "&*self" },
+    { name = "camera", ty = "[f64; 3]", value = "camera" },
+    { name = "lines", ty = "&mut horizon_client::gizmos::Gizmos", value = "&mut *g" }
+]
+
+[[injection]]
+id = "disconnect"
+target = "horizon_client::game::remote::Game<'_>::leave_server"
+kind = "HEAD"
+helper = "reset.rs"
+
+[[injection]]
+id = "dimension"
+target = "horizon_client::game::remote::Game<'_>::enter_remote_dimension"
+kind = "HEAD"
+helper = "reset.rs"
+
+[[injection]]
+id = "close"
+target = "horizon_client::game::Game<'_>::close_world"
+kind = "HEAD"
+helper = "reset.rs"
+
+[[injection]]
+id = "models"
+target = "horizon_client::game::text_displays::Game<'_>::text_display_geometry"
+kind = "HEAD"
+helper = "models.rs"
+bindings = [
+    { name = "game", ty = "&crate::game::Game<'_>", value = "&*self" },
+    { name = "camera", ty = "glam::DVec3", value = "camera" },
+    { name = "out", ty = "&mut Vec<horizon_client::mesher::Vertex>", value = "&mut *normal" }
+]
+
+[[injection]]
+id = "hud"
+target = "horizon_client::game::native_hooks::Game<'_>::native_hud"
+kind = "HEAD"
+helper = "hud.rs"
+bindings = [
+    { name = "game", ty = "&crate::game::Game<'_>", value = "&*self" },
+    { name = "batch", ty = "&mut horizon_client::hud::HudBatch", value = "&mut *batch" }
+]

@@ -1,0 +1,63 @@
+name: Litematica RC1 Windows client
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/dual-host-litematica]
+    paths: ['native/litematica/**', 'tools/stage_litematica_client.py', '.github/workflows/litematica-client.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    env:
+      HORIZON_VERSION: '0.7.6'
+      RUSTUP_TOOLCHAIN: '1.95.0'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: rustup toolchain install 1.95.0 --profile minimal
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            .cache/target
+            .cache/upstream
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: windows-x64-rust-1.95-static-fast-stack16-shaders-v1-${{ hashFiles('upstream.lock.json', 'patches/**') }}
+      - name: Build pinned mixin transformer
+        run: cargo install --locked --git https://github.com/horizon-rust/horizon-mixins --rev 4342a0bfbe71d4d14185528d64e496d6022f16a1 horizon-mixins-cli
+      - name: Transform only the RC1 client
+        shell: pwsh
+        run: |
+          $source = python tools/prepare_upstream.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python tools/stage_litematica_client.py "$source" mix horizon-mixins
+      - name: Build and check native client
+        shell: pwsh
+        env:
+          RUSTFLAGS: '-C target-feature=+crt-static -C link-arg=/STACK:16777216'
+          CARGO_TARGET_DIR: ${{ github.workspace }}/.cache/target
+        run: |
+          cargo build --locked --profile fast --manifest-path mix/engine/Cargo.toml --target x86_64-pc-windows-msvc -p horizon-client --bin horizon-client --features horizon-client/mods *> client.log
+          if ($LASTEXITCODE -ne 0) {
+            $tail = (Get-Content client.log -Tail 45) -join '%0A'
+            Write-Host "::error::$tail"
+            exit 1
+          }
+          $exe = ".cache/target/x86_64-pc-windows-msvc/fast/horizon-client.exe"
+          $api = & $exe --launch-api | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $api.minecraft -ne '26.3' -or !$api.launch_api) { throw 'Client startup failed' }
+          New-Item -ItemType Directory -Path bundle
+          Copy-Item $exe bundle/
+          Copy-Item downloads/Herps-Litematica-0.5.0.hnmod bundle/
+          Get-FileHash "$exe" | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Litematica-0.5.0-RC1-client
+          path: bundle/
+          if-no-files-found: error
