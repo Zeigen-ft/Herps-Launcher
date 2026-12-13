@@ -12,7 +12,7 @@ import tempfile
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.1.0"
+VERSION = "3.0.0"
 PACK = "herspers_rl_chainmail-0.1.0.hmod"
 PACK_SHA = "015c3d553a6a2bcfed4412559b9b83bc3ef65599d539a7686e65577ec4c5c346"
 SPECS = {
@@ -65,7 +65,7 @@ def validate_platform(inputs, platform, source):
     label, arch = SPECS[platform]
     main = inputs / f"Herps-Launcher-{VERSION}-{label}"
     evidence = inputs / f"Herps-Launcher-evidence-{label}"
-    content = inputs / f"RLCraft-Chainmail-{VERSION}-{label}"
+    content = inputs / f"RLCraft-Chainmail-0.1.0-{label}"
     receipt = document(main / "candidate.json")
     if (receipt.get("source_commit") != source or receipt.get("gameplay_verified") is not False
             or receipt.get("interactive_verified") is not False or receipt.get("public_release_approved") is not False):
@@ -176,6 +176,8 @@ def prepare(inputs, output, source, root=ROOT):
                 if digest(stage / final) != report["files"][final]["sha256"]:
                     raise ValueError("Release copy changed native package bytes")
         shutil.copyfile(validated["windows"][1], stage / PACK)
+        from tools.build_litematica import build
+        addon = build(stage)
         for name in GUIDES:
             shutil.copyfile(root / name, stage / name)
         notice_root = Path(temporary) / "notices"
@@ -200,6 +202,7 @@ def prepare(inputs, output, source, root=ROOT):
         manifest = {"schema": 1, "version": VERSION, "prerelease_candidate": True,
             "source_commit": source, "repository": "Zeigen-ft/Herps-Launcher",
             "platforms": {name: data[2] for name, data in validated.items()},
+            "optional_addon": {"file": addon.name, "sha256": digest(addon), "bundled": False},
             "public_release_created": False, "tag_created": False,
             "macos_physical_gameplay": "NOT RUN", "full_modpack_compatibility": False,
             "physical_evidence": "User-reported Windows cases belong to original source run 42118750443; see guides.",
@@ -211,7 +214,7 @@ def prepare(inputs, output, source, root=ROOT):
             notes.write("The DMG/installer names are release-facing copies of real CI files; internal app names and bytes were preserved.\n\n")
             notes.write("| File | SHA-256 |\n| --- | --- |\n")
             for path in sorted(stage.iterdir()):
-                if path.suffix in (".exe", ".dmg", ".zip", ".hmod"):
+                if path.suffix in (".exe", ".dmg", ".zip", ".hmod", ".herpsaddon"):
                     notes.write(f"| `{path.name}` | `{digest(path)}` |\n")
         sums = [f"{digest(path)}  {path.name}" for path in sorted(stage.iterdir()) if path.is_file()]
         (stage / "SHA256SUMS.txt").write_text("\n".join(sums) + "\n", encoding="utf-8")

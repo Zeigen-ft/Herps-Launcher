@@ -99,6 +99,9 @@ if __name__ == "__main__":
                 if launcher.schematic_payload:
                     expected = launcher.schematic_payload[0]
                     stock = launcher.installation().binary("horizon-client")
+                    if window.schematic_toggle.isChecked() or Path(launcher.command()[0]) != stock:
+                        raise ValueError("Standard client must be the default")
+                    window.schematic_toggle.click()
                     if not window.schematic_toggle.isChecked() or expected == stock:
                         raise ValueError("Missing bundled guide control")
                     for args in ((), ("100.80.12.34:25565", "Guest")):

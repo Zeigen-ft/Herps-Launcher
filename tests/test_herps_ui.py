@@ -54,6 +54,8 @@ class DesktopTests(unittest.TestCase):
             window.resize(878, 520)
             window.show()
             self.app.processEvents()
+            self.assertFalse(window.schematic_toggle.isChecked())
+            window.schematic_toggle.click()
             self.assertTrue(window.schematic_toggle.isChecked())
             window.schematic_toggle.click()
             self.assertFalse(self.launcher.schematic_enabled([]))

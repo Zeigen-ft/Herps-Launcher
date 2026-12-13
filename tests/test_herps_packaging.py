@@ -226,7 +226,8 @@ class PyInstallerInputsTests(unittest.TestCase):
                 self.assertEqual(packages, ["herps_launcher.javamods", "herps_launcher.modpacks"])
                 data = [str(command[i + 1]) for i, arg in enumerate(command) if arg == "--add-data"]
                 self.assertFalse(any(name in item for item in data for name in ("horizon-port-pack", "herps-host")))
-                self.assertEqual(len(data), 17)
+                self.assertEqual(len(data), 18)
+                self.assertTrue(any(item.endswith(f"herps.png{os.pathsep}.") for item in data))
                 self.assertEqual(sum(item.endswith("phase5c-tests") for item in data), 4)
                 self.assertEqual(sum(item.endswith("flint-tests") for item in data), 2)
                 self.assertEqual(sum(item.endswith("gathering-tests") for item in data), 2)

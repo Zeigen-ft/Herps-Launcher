@@ -9,18 +9,19 @@ import subprocess
 import sys
 
 from PySide6.QtCore import Qt, QThread, QTimer, Signal, QUrl, QLockFile
-from PySide6.QtGui import QDesktopServices, QFont
+from PySide6.QtGui import QDesktopServices, QFont, QIcon
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout,
-    QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QMainWindow, QMessageBox,
+    QGridLayout, QTabWidget, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QMainWindow, QMessageBox,
     QPushButton, QScrollArea, QSizePolicy, QLayout, QSpinBox, QStackedWidget, QTextEdit, QVBoxLayout, QWidget)
 
 from .core import Launcher, GAME, REVISION, build_native, pairs, read_json, tailscale, server_address
 from .javamods.page import JavaModsPage
 from .modpacks.page import ModpacksPage
-from . import __version__, schematic_client
+from . import __version__, schematic_client, desktop
+from .core import Installation, archive
 
 STYLE = """
-QWidget { background: #10151d; color: #dde7ee; font-family: 'Segoe UI', 'Helvetica Neue', sans-serif; font-size: 14px; }
+QWidget { background: #0c1117; color: #dde7ee; font-family: 'Segoe UI', 'Helvetica Neue', sans-serif; font-size: 14px; }
 QScrollArea { border: none; }
 QScrollArea QScrollBar:vertical { background: #151e29; width: 12px; margin: 0; }
 QScrollArea QScrollBar::handle:vertical { background: #53667a; min-height: 32px; border-radius: 5px; }
@@ -28,21 +29,33 @@ QScrollArea QScrollBar::handle:vertical:hover { background: #7994ac; }
 QScrollArea QScrollBar::add-line:vertical, QScrollArea QScrollBar::sub-line:vertical { height: 0; }
 QScrollArea QScrollBar::add-page:vertical, QScrollArea QScrollBar::sub-page:vertical { background: none; }
 QLineEdit, QComboBox, QSpinBox { min-height: 21px; }
-QMainWindow { background: #10151d; }
-QLabel#brand { color: #a4f0b3; font-size: 23px; font-weight: 800; padding: 18px 4px; }
-QLabel#heading { font-size: 30px; font-weight: 700; padding-bottom: 12px; }
+QMainWindow { background: #0c1117; }
+QLabel#brand { color: #84f1b1; font-size: 19px; font-weight: 800; padding: 6px 0; }
+QLabel#heading { font-size: 26px; font-weight: 700; padding-bottom: 6px; }
 QLabel#muted { color: #9eafc1; }
-QLabel#hero { background: #1c302d; border: 1px solid #325b49; border-radius: 16px; padding: 28px; font-size: 23px; }
-QPushButton { background: #23303e; border: 1px solid #354658; border-radius: 8px; padding: 11px 16px; text-align: left; }
+QLabel#hero { background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #132e28,stop:1 #172433); border: 1px solid #325b49; border-radius: 16px; padding: 18px 26px; font-size: 21px; font-weight: bold; }
+QPushButton { background: #1a2634; border: 1px solid #354658; border-radius: 8px; padding: 9px 12px; text-align: left; }
 QPushButton:hover { background: #304656; border-color: #7cbe99; }
 QPushButton:disabled { color: #7b8895; background: #202731; }
-QPushButton#play { background: #91edab; color: #10271b; font-size: 24px; font-weight: 800; padding: 22px; }
+QPushButton#play { background: #91edab; color: #10271b; font-size: 20px; font-weight: 800; padding: 16px; text-align: center; }
 QPushButton#nav { border: none; background: transparent; padding: 10px 14px; }
-QPushButton#nav:checked { background: #263b35; color: #a4f0b3; }
-QLineEdit, QComboBox, QSpinBox, QListWidget, QTextEdit { background: #19222e; border: 1px solid #344252; border-radius: 7px; padding: 9px; selection-background-color: #31574a; }
+QPushButton#nav:checked { background: #19362f; border: 1px solid #2c7155; color: #84f1b1; }
+QLineEdit, QComboBox, QSpinBox, QListWidget, QTextEdit { background: #121a24; border: 1px solid #344252; border-radius: 7px; padding: 9px; selection-background-color: #31574a; }
 QListWidget::item { padding: 12px; border-bottom: 1px solid #293544; }
 QListWidget::item:selected { background: #2a4b3d; }
 QCheckBox { padding: 8px; }
+QCheckBox::indicator { border: 1px solid #6884a0; background: #121a24; border-radius: 4px; width: 14px; height: 14px; }
+QCheckBox::indicator:checked { background: #84f1b1; border: 2px solid #2c7155; }
+QWidget#rail { background: #101820; border-radius: 14px; border: 1px solid #233141; }
+QWidget#rail QLabel { background: transparent; }
+QLabel#chip { border-radius: 8px; background: #172737; border: 1px solid #31506b; padding: 7px; color: #beddf9; }
+QLabel#good { border-radius: 8px; background: #16382a; border: 1px solid #2c7155; padding: 7px; color: #94f6ba; }
+QPushButton#stop { background: #351c21; color: #ffb5b5; border-color: #65363b; }
+QPushButton#stop:disabled { color: #a6878b; }
+QTabWidget::pane { border: 1px solid #233141; padding: 6px; background: #101820; }
+QTabBar::tab { background: #15202c; padding: 7px 12px; border-top-left-radius: 7px; border-top-right-radius: 7px; margin-right: 4px; }
+QTabBar::tab:selected { background: #1e2d3c; color: #84f1b1; }
+QPushButton:focus, QLineEdit:focus, QSpinBox:focus, QComboBox:focus { border: 1px solid #56b894; }
 QStatusBar { color: #a4b7c8; background: #18202a; }
 """
 
@@ -71,7 +84,9 @@ class Window(QMainWindow):
         self.mod_entries = []
         self.server_entries = []
         self.setWindowTitle(f"Herps Launcher · {__version__} · Dual Host" if platform.system() == "Windows" else f"Herps Launcher · {__version__}")
-        self.resize(1130, 790)
+        assets = Path(sys._MEIPASS) if hasattr(sys, "_MEIPASS") else Path(__file__).resolve().parents[1] / "packaging/icons"
+        self.setWindowIcon(QIcon(str(assets / "herps.png")))
+        self.resize(1280, 750)
         self.setMinimumSize(700, 440)
         shell = QWidget()
         layout = QHBoxLayout(shell)
@@ -80,7 +95,15 @@ class Window(QMainWindow):
         sidebar = QVBoxLayout()
         brand = QLabel("HERPS\nLAUNCHER")
         brand.setObjectName("brand")
-        sidebar.addWidget(brand)
+        brand_row = QHBoxLayout()
+        logo = QLabel()
+        logo.setPixmap(self.windowIcon().pixmap(42, 42))
+        brand_row.addWidget(logo)
+        brand_row.addWidget(brand, 1)
+        sidebar.addLayout(brand_row)
+        edition = QLabel(f"JAVA {GAME}   ·   v{__version__}")
+        edition.setObjectName("muted")
+        sidebar.addWidget(edition)
         self.pages = QStackedWidget()
         self.nav = []
         for index, name in enumerate(("Home", "Mods", "Java Mods", "Modpacks", "Shaders", "Multiplayer", "Settings")):
@@ -91,13 +114,14 @@ class Window(QMainWindow):
             sidebar.addWidget(button)
             self.nav.append(button)
         sidebar.addStretch()
-        badge = QLabel("JAVA EDITION\n26.3 · Horizon 0.7.6\n\nWindows / macOS")
+        badge = QLabel(f"Standalone engine\nHorizon 0.7.6\n\n{platform.system()} · {platform.machine()}")
         badge.setObjectName("muted")
         sidebar.addWidget(badge)
         side = QWidget()
+        side.setObjectName("rail")
         side.setLayout(sidebar)
         rail = self.scroll_area(side)
-        rail.setFixedWidth(190)
+        rail.setFixedWidth(210)
         layout.addWidget(rail)
         layout.addWidget(self.pages, 1)
         self.setCentralWidget(shell)
@@ -115,10 +139,8 @@ class Window(QMainWindow):
         self.timer.timeout.connect(self.tick)
         self.timer.start(800)
         self.refresh()
-        if self.launcher.schematic_payload and self.launcher.config.get("installation"):
-            self.statusBar().showMessage("Import a .litematic on Home, then use PLAY or JOIN. Press M in a world.")
-        else:
-            self.statusBar().showMessage("Select your Herspers Java installation in Settings to get started.")
+        self.statusBar().showMessage(f"Ready · profile {self.launcher.config['profile']}" if self.launcher.config.get("installation")
+                                     else "Select a game installation in Settings to get started.")
 
     @staticmethod
     def scroll_area(content):
@@ -188,8 +210,8 @@ class Window(QMainWindow):
         self.refresh()
 
     def home_page(self):
-        box = self.page("Your next world awaits", "Manage your Herspers Java game, then jump back in.")
-        self.hero = QLabel("Herspers Minecraft\nJava Edition 26.3")
+        box = self.page("Your standalone world awaits", "Choose a profile, check your setup and launch Minecraft Java Edition.")
+        self.hero = QLabel("Herps Standalone\nMinecraft Java Edition 26.3")
         self.hero.setObjectName("hero")
         box.addWidget(self.hero)
         row = QHBoxLayout()
@@ -200,30 +222,86 @@ class Window(QMainWindow):
         self.profile.currentTextChanged.connect(lambda value: self.guard(lambda: self.change_profile(value)))
         row.addWidget(self.profile, 1)
         self.button(row, "+ New profile", self.new_profile)
+        self.button(row, "Clone…", self.clone_profile)
+        self.remove_profile_button = self.button(row, "Remove", self.remove_profile)
         box.addLayout(row)
         if self.launcher.schematic_payload:
-            self.setWindowTitle(self.windowTitle() + " · Litematica 0.5.0")
             self.schematic_toggle = QCheckBox("Litematica · Press M in game")
             self.schematic_toggle.clicked.connect(self.toggle_schematic)
-            box.addWidget(self.schematic_toggle)
             row = QHBoxLayout()
+            row.addWidget(self.schematic_toggle)
             self.button(row, "Import .litematic…", self.import_schematic)
             self.button(row, "Open schematics", lambda: self.open_path(self.launcher.game / "schematics"))
             box.addLayout(row)
         self.summary = QLabel()
         self.summary.setWordWrap(True)
         box.addWidget(self.summary)
-        self.home_tail = QLabel("Tailscale · status not checked")
-        self.home_tail.setWordWrap(True)
-        self.home_tail.setObjectName("muted")
-        box.addWidget(self.home_tail)
-        self.play = self.button(box, "PLAY  →", self.play_game)
+        row = QHBoxLayout()
+        self.runtime, self.native, self.home_tail = QLabel(), QLabel(), QLabel("Tailscale · not checked")
+        for chip in (self.runtime, self.native, self.home_tail):
+            chip.setWordWrap(True)
+            chip.setObjectName("chip")
+            row.addWidget(chip, 1)
+        box.addLayout(row)
+        row = QHBoxLayout()
+        self.play = self.button(row, "PLAY  →", self.play_game)
         self.play.setObjectName("play")
-        self.button(box, "Clean startup · isolated game folder, no mods or shader", lambda: self.play_game(clean=True))
-        box.addWidget(QLabel("RECENT ACTIVITY"))
+        self.button(row, "Clean startup\n(no mods / shaders)", lambda: self.play_game(clean=True))
+        self.stop = self.button(row, "Stop game", self.stop_game)
+        self.stop.setObjectName("stop")
+        self.stop.setVisible(platform.system() == "Windows")
+        for i in range(3):
+            row.setStretch(i, 1)
+        box.addLayout(row)
+        self.run_tabs = QTabWidget()
+        self.run_tabs.setMinimumHeight(120)
+        self.run_tabs.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
         self.activity = QListWidget()
-        box.addWidget(self.activity, 1)
-        self.button(box, "Open launcher and game logs", lambda: self.open_path(self.launcher.state))
+        self.live_log = QTextEdit()
+        self.live_log.setReadOnly(True)
+        self.live_log.setPlaceholderText("Start a game to see its log.")
+        self.run_tabs.addTab(self.activity, "Recent Activity")
+        self.run_tabs.addTab(self.live_log, "Live Game Log")
+        box.addWidget(self.run_tabs, 1)
+        row = QHBoxLayout()
+        self.button(row, "Open selected run log", self.open_run)
+        self.button(row, "Open launcher logs folder", lambda: self.open_path(self.launcher.state / "logs"))
+        box.addLayout(row)
+
+    def open_run(self):
+        item = self.activity.currentItem()
+        if not item:
+            raise ValueError("Select a run first")
+        path = Path(item.data(Qt.ItemDataRole.UserRole)).resolve()
+        if path.parent != (self.launcher.state / "logs").resolve() or path.suffix != ".log" or not path.is_file():
+            raise ValueError("Run log unavailable")
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+
+    def stop_game(self):
+        child = self.launcher.child
+        if child and child.poll() is None:
+            from .desktop import request_close
+            request_close(child.pid)
+            self.statusBar().showMessage("Close requested. Check the game window for a save prompt.")
+
+    def clone_profile(self):
+        self.require_idle()
+        name, ok = QInputDialog.getText(self, "Clone settings", "New profile ID (graphics settings only, empty saves and mods)")
+        if ok:
+            self.launcher.clone_settings(name)
+            self.profile.addItem(name)
+            self.profile.setCurrentText(name)
+
+    def remove_profile(self):
+        self.require_idle()
+        name = self.launcher.config["profile"]
+        if name == "default":
+            return
+        if QMessageBox.question(self, "Remove profile", f"Remove {name} from the list? Files and saves will stay on disk.",
+                                defaultButton=QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes:
+            self.launcher.config["profiles"].remove(name)
+            self.profile.setCurrentText("default")
+            self.profile.removeItem(self.profile.findText(name))
 
     def toggle_schematic(self, enabled):
         def update():
@@ -245,6 +323,7 @@ class Window(QMainWindow):
             self.profile.setCurrentText(self.launcher.config["profile"])
             self.profile.blockSignals(False)
             raise ValueError("Profile changes are locked while the game or a build is running")
+        self.statusBar().showMessage(f"Ready · profile {value}")
         self.launcher.config["profile"] = value
         self.launcher.save()
         self.refresh()
@@ -258,29 +337,49 @@ class Window(QMainWindow):
             self.profile.setCurrentText(name)
 
     def play_game(self, clean=False, server="", name=""):
+        self.live_log.clear()
         self.start_work(lambda progress: self.launcher.launch(server, name, clean))
         self.statusBar().showMessage("Checking resources and starting the game…")
 
     def mods_page(self):
-        box = self.page("Mods", "Horizon .hmod runtime/content mods and exact-revision .hnmod native sources. Forge and Fabric JARs are incompatible.")
+        box = self.page("Mods & Native .hnmod Builder", "Review source and hooks before trusting native code. Native builds run with your account permissions.")
+        row = QHBoxLayout()
+        self.native_status = QLabel()
+        self.native_status.setObjectName("good")
+        row.addWidget(self.native_status, 1)
+        self.rust_status = QLabel("Rust toolchain · not checked")
+        self.rust_status.setObjectName("chip")
+        row.addWidget(self.rust_status, 1)
+        self.button(row, "Check Rust", self.check_rust)
+        box.addLayout(row)
+        panes = QHBoxLayout()
+        left = QVBoxLayout()
         self.mod_list = QListWidget()
         self.mod_list.currentRowChanged.connect(self.mod_details)
-        box.addWidget(self.mod_list, 1)
-        self.mod_detail = QLabel("Select a mod to inspect its API and capabilities before enabling it.")
-        self.mod_detail.setWordWrap(True)
-        box.addWidget(self.mod_detail)
+        left.addWidget(self.mod_list, 1)
         row = QHBoxLayout()
         self.button(row, "Import mod…", self.import_mod)
         self.button(row, "Enable / disable", self.toggle_mod)
         self.button(row, "Remove to backup", self.remove_mod)
-        box.addLayout(row)
-        self.button(box, "Rebuild native mods…", self.rebuild)
-        self.button(box, "Roll back · disable all native mods", self.rollback)
+        left.addLayout(row)
+        row = QHBoxLayout()
+        self.button(row, "Rebuild native mods…", self.rebuild)
+        self.button(row, "Roll back native", self.rollback)
+        left.addLayout(row)
+        panes.addLayout(left, 1)
+        self.review = QTabWidget()
+        self.mod_detail = QTextEdit()
+        self.source_review = QTextEdit()
         self.build_log = QTextEdit()
-        self.build_log.setReadOnly(True)
-        self.build_log.setMaximumHeight(155)
-        self.build_log.setPlaceholderText("Native compilation logs appear here. Full log is saved in the launcher data folder.")
-        box.addWidget(self.build_log)
+        self.build_log.document().setMaximumBlockCount(2000)
+        self.mod_detail.setPlaceholderText("Select a mod to inspect its metadata and hooks.")
+        self.build_log.setPlaceholderText("Native compilation logs appear here.")
+        for widget, title in ((self.mod_detail, "Overview / Hooks"), (self.source_review, "Source Review"),
+                              (self.build_log, "Build Log")):
+            widget.setReadOnly(True)
+            self.review.addTab(widget, title)
+        panes.addWidget(self.review, 1)
+        box.addLayout(panes, 1)
 
     def selected_mod(self):
         i = self.mod_list.currentRow()
@@ -289,6 +388,8 @@ class Window(QMainWindow):
         return self.mod_entries[i]
 
     def mod_details(self, index):
+        self.mod_detail.clear()
+        self.source_review.clear()
         if not 0 <= index < len(self.mod_entries):
             return
         m = self.mod_entries[index]
@@ -298,7 +399,25 @@ class Window(QMainWindow):
         else:
             detail += f"API {m.metadata['api']} · {m.metadata.get('side', 'client')} · capabilities: {', '.join(m.metadata.get('capabilities', [])) or 'none'}. "
             detail += "This upstream manifest format declares no dependency graph; game loading remains the compatibility check."
-        self.mod_detail.setText(detail)
+        self.mod_detail.setPlainText(detail + "\n\n" + json.dumps(m.metadata, indent=2))
+        try:
+            files = archive(m.path)
+            text = []
+            remaining = 512 * 1024
+            for name, data in files.items():
+                if name.endswith((".rs", ".toml", ".json")):
+                    text.append(f"--- {name} ---\n" + data[:remaining].decode("utf-8", "replace"))
+                    remaining -= len(data)
+                    if remaining <= 0:
+                        text.append("Preview limit reached. Review the full archive before enabling.")
+                        break
+            self.source_review.setPlainText("\n\n".join(text))
+            if m.native:
+                hooks = files[f"mixins/{m.id}/horizon-mixin.toml"]
+                self.mod_detail.append("Hooks and modules")
+                self.mod_detail.insertPlainText(hooks[:65536].decode("utf-8", "replace"))
+        except Exception as error:
+            self.source_review.setPlainText(str(error))
 
     def import_mod(self):
         self.require_idle()
@@ -332,6 +451,7 @@ class Window(QMainWindow):
         if not source:
             raise ValueError("Set the verified prepared engine source folder in Settings before rebuilding")
         if self.trust_native():
+            self.review.setCurrentWidget(self.build_log)
             self.build_log.clear()
             self.start_work(lambda progress: build_native(self.launcher, Path(source), trusted=True, progress=progress),
                             lambda result: self.statusBar().showMessage("Native build completed. PLAY uses this profile's matching binary."))
@@ -483,7 +603,8 @@ class Window(QMainWindow):
     def configure_performance_server(self):
         self.require_idle()
         settings = self.launcher.config.get("performance_server", {})
-        default_checkout = Path.home() if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[1]
+        default_checkout = (Path(sys.executable).parent / "performance-server" if getattr(sys, "frozen", False)
+                            else Path(__file__).resolve().parents[1])
         checkout = QFileDialog.getExistingDirectory(self, "Select the extracted optimized server folder or built Herps checkout",
                                                     settings.get("checkout", str(default_checkout)))
         if not checkout:
@@ -542,58 +663,112 @@ class Window(QMainWindow):
         form.addRow("Render distance", self.distance)
         form.addRow("Renderer (Mac auto = Metal)", self.backend)
         box.addLayout(form)
-        row = QHBoxLayout()
-        self.button(row, "Find installation…", self.browse_installation)
-        self.button(row, "Save settings", self.save_settings)
-        box.addLayout(row)
-        self.button(box, "Validate installation", self.validate_installation)
-        self.button(box, "Open game data and saves", lambda: self.open_path(self.launcher.game))
-        self.button(box, "Open mod folder", lambda: self.open_path(self.launcher.game / "horizon-mods"))
-        self.button(box, "Restore original graphics settings", self.restore_settings)
-        self.button(box, "Switch / update game installation…", self.browse_installation)
-        self.button(box, "Roll back to previous installation", self.rollback_installation)
+        self.actions = QGridLayout()
+        self.settings_buttons = []
+        for label, action in (
+            ("Find installation…", self.browse_installation),
+            ("Auto-detect source", self.detect_source),
+            ("Save settings", self.save_settings),
+            ("Validate installation", self.validate_installation),
+            ("Check Rust toolchain", self.check_rust),
+            ("Felled preset…", self.felled_preset),
+            ("Open game data and saves", lambda: self.open_path(self.launcher.game)),
+            ("Open .hnmod folder", lambda: self.open_path(self.launcher.game / "horizon-native-mods")),
+            ("Open .hmod folder", lambda: self.open_path(self.launcher.game / "horizon-mods")),
+            ("Restore original graphics", self.restore_settings),
+            ("Roll back installation", self.rollback_installation),
+            ("Open launcher data", lambda: self.open_path(self.launcher.state)),
+        ):
+            self.settings_buttons.append(self.button(self.actions, label, action))
+        box.addLayout(self.actions)
+        self.reflow_settings()
         self.details = QLabel()
+        self.details.setTextFormat(Qt.TextFormat.PlainText)
         self.details.setWordWrap(True)
+        self.details.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         box.addWidget(self.details)
         box.addStretch()
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "settings_buttons"):
+            self.reflow_settings()
+
+    def reflow_settings(self):
+        cell = max(b.sizeHint().width() for b in self.settings_buttons) + 12
+        columns = max(1, min(3, (self.size().width() - 285) // cell))
+        if columns != getattr(self, "_columns", None):
+            self._columns = columns
+            for i, button in enumerate(self.settings_buttons):
+                self.actions.removeWidget(button)
+                self.actions.addWidget(button, *divmod(i, columns))
+
+    def check_rust(self):
+        def show(result):
+            self.rust_status.setText(result)
+            self.details.setText(result)
+        self.start_work(lambda _: desktop.rust_check(), show)
+
     def browse_installation(self):
         self.require_idle()
-        path = QFileDialog.getExistingDirectory(self, "Select Herspers Minecraft folder or .app", options=QFileDialog.Option.DontUseNativeDialog)
+        path = QFileDialog.getExistingDirectory(self, "Select Herspers Minecraft folder or .app", self.installation_path.text())
         if path:
-            from .core import Installation
-            installation = Installation.inspect(Path(path))
-            self.launcher.config["previous_installation"] = self.launcher.config["installation"]
-            self.launcher.config["installation"] = str(installation.root)
-            self.launcher.save()
+            self.installation_path.setText(path)
+            self.detect_source()
+
+    def detect_source(self):
+        path, current = Path(self.installation_path.text()), self.source.text()
+        def detected(installation):
+            if Path(self.installation_path.text()) == path and self.source.text() == current:
+                self.source.setText(installation.matching_native_source(current))
+                self.details.setText("Game validated. Review the source path and save settings to apply.")
+        self.start_work(lambda _: Installation.inspect(path), detected)
+
+    def felled_preset(self):
+        self.require_idle()
+        folder = desktop.felled_path()
+        def preview(installation):
             self.installation_path.setText(str(installation.root))
-            self.refresh()
+            self.width.setValue(1280)
+            self.height.setValue(720)
+            self.distance.setValue(16)
+            self.backend.setCurrentText("vulkan")
+            self.details.setText("Felled selected. Save settings to apply. Turn off Litematica on Home to use the standard client.")
+        self.start_work(lambda _: Installation.inspect(folder), preview)
 
     def save_settings(self):
-        self.require_idle()
-        from .core import Installation
-        installation = Installation.inspect(Path(self.installation_path.text()))
-        self.launcher.config.update(installation=str(installation.root), native_source=self.source.text())
-        self.launcher.save_graphics(self.width.value(), self.height.value(), self.distance.value(), self.backend.currentText())
-        self.launcher.save()
-        self.refresh()
+        path = Path(self.installation_path.text())
+        source = self.source.text()
+        graphics = self.width.value(), self.height.value(), self.distance.value(), self.backend.currentText()
+        def save(_):
+            installation = Installation.inspect(path)
+            self.launcher.save_graphics(*graphics)
+            self.launcher.switch_installation(installation, source)
+            return installation
+        self.start_work(save, lambda installation: self.settings_saved(installation, source))
+
+    def settings_saved(self, installation, source):
+        self.installation_path.setText(str(installation.root))
+        self.source.setText(source)
+        self.details.setText("Settings saved.")
+        self.statusBar().showMessage("Settings saved.", 4000)
 
     def rollback_installation(self):
-        self.require_idle()
-        previous = self.launcher.config.get("previous_installation")
+        config = self.launcher.config
+        previous = config.get("previous_installation")
         if not previous:
             raise ValueError("No previous installation recorded")
-        from .core import Installation
-        Installation.inspect(Path(previous))
-        self.launcher.config["previous_installation"], self.launcher.config["installation"] = self.launcher.config["installation"], previous
-        self.launcher.save()
-        self.installation_path.setText(previous)
-        self.refresh()
+        source = config.get("previous_source", config.get("native_source", ""))
+        def restore(installation):
+            self.launcher.switch_installation(installation, source)
+            self.settings_saved(installation, source)
+        self.start_work(lambda _: Installation.inspect(Path(previous)), restore)
 
     def validate_installation(self):
-        self.require_idle()
-        installation = self.launcher.installation()
-        self.details.setText(f"Validated Java {GAME} · product {installation.metadata['product_version']} · {installation.metadata['architecture']}\nSource {REVISION}\n{installation.root}")
+        path = Path(self.installation_path.text())
+        def show(installation):
+            self.details.setText(f"Validated Java {GAME} · product {installation.metadata['product_version']} · {installation.metadata['architecture']}\nSource {REVISION}\n{installation.root}")
+        self.start_work(lambda _: Installation.inspect(path), show)
 
     def restore_settings(self):
         self.require_idle()
@@ -603,6 +778,7 @@ class Window(QMainWindow):
             if backup.exists():
                 from .core import atomic
                 atomic(path, backup.read_bytes())
+        self._graphics_game = None
         self.refresh()
 
     def open_path(self, path):
@@ -611,6 +787,8 @@ class Window(QMainWindow):
 
     def refresh(self):
         self.play.setEnabled(not self.busy())
+        self.stop.setEnabled(self.launcher.child is not None)
+        self.remove_profile_button.setEnabled(self.launcher.config["profile"] != "default")
         self.java_mods.refresh_profile()
         self.modpacks.refresh_profile()
         try:
@@ -631,7 +809,13 @@ class Window(QMainWindow):
                 summary = f"Litematica {guide}  ·  {active_mods} other active packages"
             else:
                 summary = f"{active_mods} active runtime/native packages"
-            self.summary.setText(f"Java {GAME}  ·  Profile: {self.launcher.config['profile']}\n{summary}  ·  Java data ports: Java Mods page  ·  Shader: {selected or 'Default'}")
+            saves = self.launcher.game / "saves"
+            worlds = sum((world / "level.dat").is_file() for world in saves.glob("*"))
+            self.summary.setText(f"Profile · {self.launcher.config['profile']}   ·   {worlds} worlds   ·   {summary}   ·   Shader · {selected or 'Default'}")
+            self.runtime.setText(f"Java {GAME} · " + ("selected" if self.launcher.config["installation"] else "select in Settings"))
+            count = sum(m.native and self.launcher.enabled(m) for m in self.mod_entries)
+            self.native.setText(f"{count} native mods enabled" if count else "Client · " + ("Litematica" if self.launcher.schematic_enabled(self.mod_entries) else "Standard"))
+            self.native_status.setText(f"{count} native mods enabled" if count else "No active .hnmod modules")
             self.shader_list.clear()
             for path in sorted((self.launcher.game / "shaderpacks").glob("*")):
                 if path.is_file() and path.suffix in (".zip", ".hshader"):
@@ -643,6 +827,10 @@ class Window(QMainWindow):
             history = self.launcher.state / "activity.json"
             for item in read_json(history) if history.exists() else []:
                 self.activity.addItem(f"{item['profile']}   ·   exit {item['exit_code']}   ·   {Path(item['log']).name}")
+                self.activity.item(self.activity.count() - 1).setData(Qt.ItemDataRole.UserRole, item["log"])
+            if getattr(self, "_graphics_game", None) == self.launcher.game:
+                return
+            self._graphics_game = self.launcher.game
             options = pairs(self.launcher.game / "options.txt")
             self.width.setValue(int(options.get("overrideWidth", "1280")) or 1280)
             self.height.setValue(int(options.get("overrideHeight", "720")) or 720)
@@ -660,6 +848,14 @@ class Window(QMainWindow):
                 self.statusBar().showMessage(f"Game exited with code {code}. You can play again. Logs saved in {self.launcher.state}")
                 self.refresh()
             elif self.launcher.child:
+                if self.live_log.isVisible():
+                    with Path(self.launcher.session["log"]).open("rb") as stream:
+                        stream.seek(max(0, stream.seek(0, 2) - 65536))
+                        text = stream.read(65536).decode("utf-8", "replace")
+                    if text != self.live_log.toPlainText():
+                        self.live_log.setPlainText(text)
+                        scroll = self.live_log.verticalScrollBar()
+                        scroll.setValue(scroll.maximum())
                 self.statusBar().showMessage(f"Herspers is running · PID {self.launcher.child.pid}")
         except Exception as error:
             self.statusBar().showMessage(str(error))

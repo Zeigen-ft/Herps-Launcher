@@ -33,6 +33,7 @@ class BundledClientTests(unittest.TestCase):
                                     performance_server={"world": "existing world", "port": 25565})
         self.launcher.save()
         before = dict(self.launcher.config)
+        self.launcher.set_schematic_enabled(True)
         stock = str(self.install.binary("horizon-client"))
         for args in ((), ("100.80.12.34:25565", "Player06702")):
             cmd = self.launcher.command(*args)
@@ -46,11 +47,12 @@ class BundledClientTests(unittest.TestCase):
         self.assertEqual(reopened.command()[0], stock)
         self.assertEqual({k: reopened.config[k] for k in before}, before)
         reopened.add_profile("another")
-        self.assertEqual(reopened.command()[0], str(self.helper))
+        self.assertEqual(reopened.command()[0], stock)
         self.assertFalse((self.support / "servers").exists())
         self.assertFalse((self.launcher.state / "native").exists())
 
     def test_wrong_or_missing_binary_never_runs(self):
+        self.launcher.set_schematic_enabled(True)
         self.helper.write_bytes(b"changed")
         with self.assertRaisesRegex(ValueError, "changed"):
             self.launcher.command()

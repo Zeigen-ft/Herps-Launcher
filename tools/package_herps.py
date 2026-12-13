@@ -122,6 +122,9 @@ def pyinstaller_command(output: Path, build: Path, helper: Path, port_pack: Path
         "--add-data", f"{content / WOODCUTTING_PACKAGE}{os.pathsep}targeted-content",
         "--add-data", f"{content / BANDAGE_PACKAGE}{os.pathsep}targeted-content",
         "--hidden-import", "PySide6.QtTest", "--copy-metadata", "PySide6-Essentials", "--copy-metadata", "shiboken6"]
+    command += ["--add-data", f"{ROOT / 'packaging/icons/herps.png'}{os.pathsep}."]
+    if platform.system() == "Windows":
+        command += ["--icon", ROOT / "packaging/icons/herps.ico"]
     # Opt-in delivered workflow verification on every supported target.
     command += ["--paths", ROOT / "packaging", "--hidden-import", "phase5c_acceptance",
                 "--hidden-import", "flint_acceptance",

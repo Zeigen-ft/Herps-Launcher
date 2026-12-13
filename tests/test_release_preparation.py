@@ -27,7 +27,7 @@ class ReleasePreparationTests(unittest.TestCase):
         path.write_text(json.dumps(value), encoding="utf-8")
 
     def fixture(self, platform, label, arch):
-        main = self.inputs / f"Herps-Launcher-0.1.0-{label}"
+        main = self.inputs / f"Herps-Launcher-3.0.0-{label}"
         evidence = self.inputs / f"Herps-Launcher-evidence-{label}"
         content = self.inputs / f"RLCraft-Chainmail-0.1.0-{label}"
         main.mkdir(parents=True)
@@ -83,9 +83,9 @@ class ReleasePreparationTests(unittest.TestCase):
         self.write_json(path, data)
 
     def test_copies_verified_bytes_and_ships_both_guides_notices_and_hashes(self):
-        expected = (self.inputs / "Herps-Launcher-0.1.0-macOS-arm64/owned.dmg").read_bytes()
+        expected = (self.inputs / "Herps-Launcher-3.0.0-macOS-arm64/owned.dmg").read_bytes()
         report = release.prepare(self.inputs, self.output, self.source)
-        self.assertEqual((self.output / "Herps-Launcher-0.1.0-macOS-Apple-Silicon.dmg").read_bytes(), expected)
+        self.assertEqual((self.output / "Herps-Launcher-3.0.0-macOS-Apple-Silicon.dmg").read_bytes(), expected)
         self.assertEqual((self.output / "INSTALLATION.md").read_bytes(), (release.ROOT / "INSTALLATION.md").read_bytes())
         self.assertTrue((self.output / "QUICK_START.md").is_file())
         self.assertTrue((self.output / "LICENSES.zip").is_file())
@@ -96,6 +96,9 @@ class ReleasePreparationTests(unittest.TestCase):
         sums = {line.split(None, 1)[1]: line.split(None, 1)[0]
                 for line in (self.output / "SHA256SUMS.txt").read_text().splitlines()}
         self.assertIn("INSTALLATION.md", sums)
+        from herps_launcher.litematica_addon import NAME, SHA256
+        self.assertEqual(sums[NAME], SHA256)
+        self.assertFalse(report["optional_addon"]["bundled"])
         self.assertIn("QUICK_START.md", sums)
         for name, sha in sums.items():
             self.assertEqual(release.digest(self.output / name), sha)
@@ -103,18 +106,18 @@ class ReleasePreparationTests(unittest.TestCase):
             self.assertIn("chainmail/LICENSE-CraftableChainmail.txt", zipped.namelist())
 
     def test_corrupt_native_package_is_rejected_before_output(self):
-        (self.inputs / "Herps-Launcher-0.1.0-macOS-arm64/owned.dmg").write_bytes(b"changed")
+        (self.inputs / "Herps-Launcher-3.0.0-macOS-arm64/owned.dmg").write_bytes(b"changed")
         with self.assertRaisesRegex(ValueError, "checksum"):
             release.prepare(self.inputs, self.output, self.source)
         self.assertFalse(self.output.exists())
 
     def test_mixed_source_commits_are_rejected(self):
-        self.mutate_receipt("Herps-Launcher-0.1.0-macOS-x86_64", "candidate.json", lambda d: d.update(source_commit="0" * 40))
+        self.mutate_receipt("Herps-Launcher-3.0.0-macOS-x86_64", "candidate.json", lambda d: d.update(source_commit="0" * 40))
         with self.assertRaisesRegex(ValueError, "Source/claim"):
             release.prepare(self.inputs, self.output, self.source)
 
     def test_missing_platform_never_produces_partial_release(self):
-        (self.inputs / "Herps-Launcher-0.1.0-macOS-x86_64/candidate.json").unlink()
+        (self.inputs / "Herps-Launcher-3.0.0-macOS-x86_64/candidate.json").unlink()
         with self.assertRaisesRegex(ValueError, "Missing"):
             release.prepare(self.inputs, self.output, self.source)
         self.assertFalse(self.output.exists())
@@ -126,7 +129,7 @@ class ReleasePreparationTests(unittest.TestCase):
             release.prepare(self.inputs, self.output, self.source)
         self.mutate_receipt("Herps-Launcher-evidence-Windows-x86_64", "windows-lifecycle.json",
             lambda d: d["installed-workflows.json"].update(skipped=[]))
-        self.mutate_receipt("Herps-Launcher-0.1.0-macOS-arm64", "candidate.json", lambda d: d.update(gameplay_verified=True))
+        self.mutate_receipt("Herps-Launcher-3.0.0-macOS-arm64", "candidate.json", lambda d: d.update(gameplay_verified=True))
         with self.assertRaisesRegex(ValueError, "Source/claim"):
             release.prepare(self.inputs, self.output, self.source)
 
@@ -143,7 +146,7 @@ class ReleasePreparationTests(unittest.TestCase):
         self.assertEqual((self.output / "owned.txt").read_text(), "keep")
 
     def test_native_member_path_traversal_is_rejected(self):
-        self.mutate_receipt("Herps-Launcher-0.1.0-macOS-arm64", "candidate.json",
+        self.mutate_receipt("Herps-Launcher-3.0.0-macOS-arm64", "candidate.json",
             lambda d: d["artifacts"][0].update(file="../outside.dmg"))
         with self.assertRaisesRegex(ValueError, "escaped"):
             release.prepare(self.inputs, self.output, self.source)

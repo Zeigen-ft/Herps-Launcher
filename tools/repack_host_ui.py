@@ -44,7 +44,15 @@ def main():
         shutil.copy2(binary, dest)
         shutil.copy2(payload / mod_name, dest)
         shutil.copy2(ROOT / "native/litematica/README.md", output / "LITEMATICA.txt")
-        shutil.copy2(ROOT / "docs/LITEMATICA-RC1.md", output / "START-HERE.txt")
+        from tools.build_litematica import build as build_viewer
+        build_viewer(dest)
+        shutil.copy2(ROOT / "docs/HERPS-3.md", output / "START-HERE.txt")
+    server = ROOT / "optimized"
+    if server.is_dir():
+        if not (server / "OPTIMIZED-SERVER.txt").is_file():
+            raise ValueError("Missing performance server marker")
+        Installation.inspect(server)
+        shutil.copytree(server, folder / "performance-server")
     report = smoke(folder / "Herps Launcher.exe", output.parent)
     if payload and not report.get("litematica_verified"):
         raise ValueError("Frozen launcher did not select the verified schematic client")

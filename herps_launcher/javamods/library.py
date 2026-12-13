@@ -21,6 +21,7 @@ import uuid
 from ..core import ID, Launcher, atomic, digest, json_write, pairs, safe_name, update_pairs
 from .adapter import AnalysisReport, PortPackAdapter, REQUIRES_PORTING, _json
 from .metadata import JarMetadata, inspect_jar
+from .. import litematica_addon
 
 
 TOKEN = re.compile(r"[a-f0-9]{32}\Z")
@@ -139,6 +140,11 @@ class JavaModLibrary:
         for path in (self.root, self.root / "imports", self.root / "ports", self.root / "staging", self.root / "removed"):
             self._safe(path)
             path.mkdir(parents=True, exist_ok=True)
+
+    def stage_schematic(self, region, origin: tuple[int, int, int], layer: int):
+        path = self.launcher.game.absolute() / "herps-litematic.json"
+        self._safe(path)
+        litematica_addon.load(self).stage_region(path, region, origin, layer)
 
     @contextmanager
     def _mutation(self):

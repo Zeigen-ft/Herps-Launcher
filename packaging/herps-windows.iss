@@ -12,16 +12,17 @@
   #error MaxPayloadDirChars must come from tools/windows_installer.py
 #endif
 [Setup]
-AppId=io.herspers.herps-launcher
+SetupIconFile=icons\herps.ico
+AppId=io.herspers.herps-launcher-v3
 AppName=Herps Launcher
-AppVersion=0.1.0
-DefaultDirName={localappdata}\Programs\Herps Launcher
-DefaultGroupName=Herps Launcher
+AppVersion=3.0.0
+DefaultDirName={localappdata}\Programs\Herps V3
+DefaultGroupName=Herps Launcher 3
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir={#Output}
-OutputBaseFilename=Herps-Launcher-0.1.0-Windows-x64-Setup
+OutputBaseFilename=Herps-Launcher-3.0.0-Windows-x64-Setup
 Compression=lzma2
 SolidCompression=yes
 UninstallDisplayIcon={app}\Herps Launcher\Herps Launcher.exe
@@ -30,8 +31,8 @@ Name: desktopicon; Description: Create a desktop shortcut; Flags: unchecked
 [Files]
 Source: "{#Payload}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
-Name: "{group}\Herps Launcher"; Filename: "{app}\Herps Launcher\Herps Launcher.exe"
-Name: "{autodesktop}\Herps Launcher"; Filename: "{app}\Herps Launcher\Herps Launcher.exe"; Tasks: desktopicon
+Name: "{group}\Herps Launcher 3"; Filename: "{app}\Herps Launcher\Herps Launcher.exe"
+Name: "{autodesktop}\Herps Launcher 3"; Filename: "{app}\Herps Launcher\Herps Launcher.exe"; Tasks: desktopicon
 [Run]
 Filename: "{app}\Herps Launcher\Herps Launcher.exe"; Description: Open Herps Launcher; Flags: nowait postinstall skipifsilent
 [Code]

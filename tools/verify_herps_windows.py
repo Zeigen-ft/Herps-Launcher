@@ -66,8 +66,8 @@ def verify(setup, output):
         report['setup_sha256'] = sha256(setup)
         powershell = Path(os.environ['SYSTEMROOT']) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
         shortcuts = [Path(command([powershell, '-NoProfile', '-Command', f"[Environment]::GetFolderPath('{folder}')"])) / suffix
-                     for folder, suffix in [('Programs', 'Herps Launcher/Herps Launcher.lnk'),
-                                            ('DesktopDirectory', 'Herps Launcher.lnk')]]
+                     for folder, suffix in [('Programs', 'Herps Launcher 3/Herps Launcher 3.lnk'),
+                                            ('DesktopDirectory', 'Herps Launcher 3.lnk')]]
         if any(p.exists() for p in shortcuts):
             raise ValueError('Refusing to overwrite preexisting launcher shortcuts')
         with tempfile.TemporaryDirectory(prefix='hwd-', dir=os.environ.get('RUNNER_TEMP')) as temporary:
