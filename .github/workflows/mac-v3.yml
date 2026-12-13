@@ -1,0 +1,79 @@
+name: Herps 3.0.0 Mac delivery
+on:
+  push:
+    branches: [release/herps-3-macos]
+    paths: ['.github/workflows/mac-v3.yml', 'tools/repack_mac_v3.py', 'tools/package_herps.py', 'herps_launcher/**', 'packaging/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            python: arm64
+            artifact: '14704814343'
+            sha: 01bf169b9d6a3f3487274a31bc1f35f9b67a10937b97a227ba02397c05875dfb
+          - runner: macos-15-intel
+            python: x64
+            artifact: '14706025912'
+            sha: 52de4fc76bc95b9f7fd03b7e4a0b62cb66ac20e421d48ab96861a8ad49294fb2
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.python }}
+      - name: Fetch verified Mac runtime
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/${{ matrix.artifact }}/zip" > rc1.zip
+          echo "${{ matrix.sha }}  rc1.zip" | shasum -a 256 -c -
+          unzip -q rc1.zip '*.dmg' -d rc1
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/base" rc1/*.dmg
+      - run: python -m pip install -r herps_launcher/requirements.txt
+      - name: Package and verify native installation
+        run: |
+          python tools/ci_run.py mac.log python tools/repack_mac_v3.py "$RUNNER_TEMP/base"
+          hdiutil detach "$RUNNER_TEMP/base"
+          shasum -a 256 Herps-*.dmg > "${{ matrix.python }}.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mac-3-${{ matrix.python }}
+          path: |
+            Herps-*.dmg
+            *.sha256
+          if-no-files-found: error
+  attach:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Mac-3-*
+          merge-multiple: true
+      - name: Attach both verified disk images to 3.0.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          gh api "$api/releases/tags/v3.0.0" | jq -e '.id == 480464471 and .draft == false'
+          gh api "$api/git/ref/tags/v3.0.0" | jq -e '.object.sha == "c003353502b729eccba215e77af4fdbee4dfa006"'
+          cat arm64.sha256 x64.sha256 > SHA256SUMS-macOS.txt
+          sha256sum -c SHA256SUMS-macOS.txt
+          for file in Herps-Launcher-3.0.0-macOS-{Apple-Silicon,Intel}.dmg SHA256SUMS-macOS.txt; do
+            hash=$(sha256sum "$file" | cut -d' ' -f1)
+            gh release upload v3.0.0 "$file" -R "$GITHUB_REPOSITORY"
+            gh api "$api/releases/480464471/assets" | jq -e --arg file "$file" --arg digest "sha256:$hash" 'any(.[]; .name == $file and .state == "uploaded" and .digest == $digest)'
+          done

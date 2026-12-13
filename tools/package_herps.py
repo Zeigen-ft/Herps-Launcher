@@ -146,7 +146,7 @@ def pyinstaller_command(output: Path, build: Path, helper: Path, port_pack: Path
     for name in ("test_rlcraft_bandage.py", "test_rlcraft_bandage_ui.py"):
         command += ["--add-data", f"{ROOT / 'tests' / name}{os.pathsep}bandage-tests"]
     if host_target.endswith("apple-darwin"):
-        command += ["--osx-bundle-identifier", "io.herspers.herps-launcher", "--target-architecture", "arm64" if host_target.startswith("aarch64") else "x86_64"]
+        command += ["--icon", ROOT / "packaging/icons/herps.icns", "--osx-bundle-identifier", "io.herspers.herps-launcher", "--target-architecture", "arm64" if host_target.startswith("aarch64") else "x86_64"]
         if os.environ.get("HERPS_CODESIGN_IDENTITY"):
             command += ["--codesign-identity", os.environ["HERPS_CODESIGN_IDENTITY"], "--osx-entitlements-file", ROOT / "packaging/herps-entitlements.plist"]
     return command + [ROOT / "packaging/herps_entry.py"]

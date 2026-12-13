@@ -678,7 +678,7 @@ class Window(QMainWindow):
             ("Save settings", self.save_settings),
             ("Validate installation", self.validate_installation),
             ("Check Rust toolchain", self.check_rust),
-            ("Felled preset…", self.felled_preset),
+            ("Metal preset…", self.metal_preset) if platform.system() == "Darwin" else ("Felled preset…", self.felled_preset),
             ("Open game data and saves", lambda: self.open_path(self.launcher.game)),
             ("Open .hnmod folder", lambda: self.open_path(self.launcher.game / "horizon-native-mods")),
             ("Open .hmod folder", lambda: self.open_path(self.launcher.game / "horizon-mods")),
@@ -736,6 +736,14 @@ class Window(QMainWindow):
                 self.source.setText(installation.matching_native_source(current))
                 self.details.setText("Game validated. Review the source path and save settings to apply.")
         self.start_work(lambda _: Installation.inspect(path), detected)
+
+    def metal_preset(self):
+        self.require_idle()
+        self.width.setValue(1280)
+        self.height.setValue(720)
+        self.distance.setValue(16)
+        self.backend.setCurrentText("auto")
+        self.details.setText("Metal selected via Auto. Save settings to apply 1280 × 720 and 16 chunks.")
 
     def felled_preset(self):
         self.require_idle()
