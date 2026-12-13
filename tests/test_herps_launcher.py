@@ -82,6 +82,36 @@ class LauncherTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             target("Windows", "arm64")
 
+    def test_optimized_package_targets_only_the_selected_world(self):
+        package = self.root / "Optimized Host"
+        package.mkdir()
+        (package / "OPTIMIZED-SERVER.txt").touch()
+        exe = package / "Herspers-Minecraft.exe"
+        exe.touch()
+        world = self.root / "server copy" / "my world"
+        world.mkdir(parents=True)
+        (world / "level.dat").write_bytes(b"fixture")
+        props = world.parent / "server.properties"
+        props.write_text("level-name=my world\n")
+        (self.launcher.support / "resources/26.3").mkdir(parents=True)
+        self.launcher.set_performance_server(package, world, 25569)
+        with (
+            patch("herps_launcher.core.platform.system", return_value="Windows"),
+            patch("herps_launcher.core.tailscale", return_value={"connected": True, "ips": ["100.80.12.34"]}),
+            patch.object(Installation, "inspect") as inspect,
+            patch("herps_launcher.core.socket.socket"),
+            patch("herps_launcher.core.subprocess.Popen") as popen,
+        ):
+            props.write_text("level-name=another\n")
+            with self.assertRaisesRegex(ValueError, "level-name"):
+                self.launcher.launch_performance_server()
+            popen.assert_not_called()
+            props.write_text("level-name=my world\n")
+            self.assertEqual(self.launcher.launch_performance_server(), "100.80.12.34:25569")
+            inspect.assert_called_once_with(package.resolve())
+            self.assertEqual(popen.call_args.args[0], [str(exe.resolve()), "--host-tailscale",
+                             "--server-dir", str(world.parent.resolve()), "--port", "25569"])
+
     def test_performance_host_reopens_the_saved_world_on_tailscale(self):
         checkout = self.root / "source checkout"
         entry = checkout / "scripts/perf-server/profile.py"

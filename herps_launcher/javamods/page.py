@@ -42,7 +42,11 @@ class JavaModsPage(QWidget):
         self._last_error = ""
         self._scheduled = False
 
-        box = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        content = QWidget()
+        box = QVBoxLayout(content)
+        outer.addWidget(window.scroll_area(content))
         box.setSpacing(12)
         heading = QLabel("Java Mods")
         heading.setObjectName("heading")
@@ -62,6 +66,7 @@ class JavaModsPage(QWidget):
         box.addLayout(backend)
 
         splitter = QSplitter()
+        splitter.setMinimumHeight(260)
         self.tabs = QTabWidget()
         imported = QWidget()
         imported_box = QVBoxLayout(imported)

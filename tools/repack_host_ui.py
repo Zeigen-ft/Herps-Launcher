@@ -5,7 +5,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from tools.package_herps import Installation, pyinstaller_command, run, smoke, target
+from tools.package_herps import Installation, copy_documentation, pyinstaller_command, run, smoke, target
 
 
 def main():
@@ -21,9 +21,7 @@ def main():
     folder = output / "Herps Launcher"
     for name in ("game", "engine-source"):
         shutil.copytree(base / name, folder / name)
-    for file in base.parent.iterdir():
-        if file.is_file() and file.suffix.lower() in (".txt", ".md"):
-            shutil.copy2(file, output)
+    copy_documentation(output)
     smoke(folder / "Herps Launcher.exe", output.parent)
 
 

@@ -44,6 +44,43 @@ class DesktopTests(unittest.TestCase):
         self.app.processEvents()
         self.temporary.cleanup()
 
+    def test_settings_keep_full_height_when_window_shrinks(self):
+        self.window.navigate(6)
+        page = self.window.pages.currentWidget()
+        for width, height in [(1120, 689), (878, 520), (700, 440), (1360, 960)]:
+            self.window.resize(width, height)
+            self.app.processEvents()
+            for field in (self.window.installation_path, self.window.source, self.window.width,
+                          self.window.height, self.window.distance, self.window.backend):
+                self.assertGreaterEqual(field.height(), field.fontMetrics().height() + 10)
+            if height <= 520:
+                self.assertGreater(page.verticalScrollBar().maximum(), 0)
+            page.ensureWidgetVisible(self.window.backend)
+            self.app.processEvents()
+            self.assertTrue(self.window.backend.visibleRegion().boundingRect().height() > 0)
+
+    def test_windows_host_actions_are_separate_and_visible(self):
+        with patch("herps_launcher.app.platform.system", return_value="Windows"), \
+             patch.object(Window, "host") as regular, \
+             patch.object(Window, "host_performance_server") as performance:
+            window = Window(self.launcher)
+            try:
+                window.resize(878, 520)
+                window.show()
+                window.navigate(5)
+                self.app.processEvents()
+                page = window.pages.currentWidget()
+                buttons = {b.text(): b for b in page.findChildren(QPushButton)}
+                for text in ("Host regular server", "Host performance server"):
+                    button = buttons[text]
+                    self.assertEqual(button.visibleRegion().boundingRect().size(), button.size())
+                    QTest.mouseClick(button, Qt.MouseButton.LeftButton)
+                regular.assert_called_once_with()
+                performance.assert_called_once_with()
+            finally:
+                window.close()
+                window.deleteLater()
+
     def test_private_name_can_be_saved_before_play_and_used_to_join(self):
         QTest.mouseClick(self.window.nav[5], Qt.MouseButton.LeftButton)
         page = self.window.pages.currentWidget()

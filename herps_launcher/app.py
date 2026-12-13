@@ -22,6 +22,11 @@ from . import __version__
 STYLE = """
 QWidget { background: #10151d; color: #dde7ee; font-family: 'Segoe UI', 'Helvetica Neue', sans-serif; font-size: 14px; }
 QScrollArea { border: none; }
+QScrollArea QScrollBar:vertical { background: #151e29; width: 12px; margin: 0; }
+QScrollArea QScrollBar::handle:vertical { background: #53667a; min-height: 32px; border-radius: 5px; }
+QScrollArea QScrollBar::handle:vertical:hover { background: #7994ac; }
+QScrollArea QScrollBar::add-line:vertical, QScrollArea QScrollBar::sub-line:vertical { height: 0; }
+QScrollArea QScrollBar::add-page:vertical, QScrollArea QScrollBar::sub-page:vertical { background: none; }
 QLineEdit, QComboBox, QSpinBox { min-height: 21px; }
 QMainWindow { background: #10151d; }
 QLabel#brand { color: #a4f0b3; font-size: 23px; font-weight: 800; padding: 18px 4px; }
@@ -65,7 +70,7 @@ class Window(QMainWindow):
         self.worker = None
         self.mod_entries = []
         self.server_entries = []
-        self.setWindowTitle(f"Herps Launcher · {__version__}")
+        self.setWindowTitle(f"Herps Launcher · {__version__} · Dual Host" if platform.system() == "Windows" else f"Herps Launcher · {__version__}")
         self.resize(1130, 790)
         self.setMinimumSize(700, 440)
         shell = QWidget()

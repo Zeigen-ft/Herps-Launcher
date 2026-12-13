@@ -90,3 +90,27 @@ The linked historical native workflow covered Windows x64, Mac ARM64 and Mac Int
 The Windows native-mod check imports and enables an owned `.hnmod`, uses the pinned mixins tool and real prepared source to compile the game, verifies its injected marker and 16 MiB stack, checks native/original binary selection and rollback, and verifies that the save sentinel, clean installation and source cache remain unchanged. Its proof explicitly leaves hook execution and gameplay unverified. It uses a private copy of the clean target cache. Mac native-mod compilation has not been exercised by this check.
 
 Read the actual job conclusions in the linked workflow before treating a platform as verified. Real shader activation/rendering, prepared-game startup, hook execution, account login and a two-machine Tailscale session still need the user's legitimate game files and suitable hardware/services. These checks do not establish gameplay readiness or notarization.
+
+## Portable Windows Dual Host build
+
+Extract the whole portable archive into a new, short folder such as `C:\HerpsDual`.
+Run `Herps Launcher\Herps Launcher.exe` and look for **Dual Host** in the title.
+The portable launcher shares your existing launcher settings. Check the installation in Settings
+before playing. To use this package's RC1 engine, select its `Herps Launcher\game\Herspers-Minecraft`
+folder and the matching `Herps Launcher\engine-source`. Keep the same private player name.
+
+In **Multiplayer**, **Host regular server** runs the selected installation's normal Tailscale host.
+**Host performance server** uses a separate saved configuration. Stop any existing host with
+`stop`, wait for it to exit, and back up the current server folder before testing.
+
+1. Connect Tailscale and click **Configure performance server**.
+2. Choose your extracted [optimized Windows server](https://github.com/Zeigen-ft/Herps-Launcher/actions/runs/46414300067/artifacts/15376837265)
+   folder containing `OPTIMIZED-SERVER.txt`, or the December 1 performance checkout you built.
+3. Select the world directory containing `level.dat`. Its parent must contain `server.properties`.
+   For the optimized Windows package the folder name must match `level-name`.
+4. Enter the host port, normally 25565. Click **Host performance server** and verify the full
+   world path before confirming. This starts the selected host in a console. Wait for Done.
+   Use a copy if testing. Changes made in a copy stay in that copy.
+
+The performance server program is separate from the portable launcher. The launcher needs
+prepared game resources. This build includes no world saves or Litematica.
