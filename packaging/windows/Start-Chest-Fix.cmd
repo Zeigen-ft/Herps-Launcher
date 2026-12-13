@@ -1,5 +1,6 @@
 @echo off
 setlocal DisableDelayedExpansion
+set "PSModulePath=%SystemRoot%\System32\WindowsPowerShell\v1.0\Modules"
 set "HERPS_PACKAGE_DIR=%~dp0"
 set "HERPS_REPORT=%~1"
 powershell.exe -NoLogo -NoProfile -Command ^
