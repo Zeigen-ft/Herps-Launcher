@@ -96,6 +96,21 @@ if __name__ == "__main__":
                     port_pack_smoke(launcher, Path(temporary), report["port_pack"])
                 window = Window(launcher)
                 window.show()
+                if launcher.schematic_payload:
+                    expected = launcher.schematic_payload[0]
+                    stock = launcher.installation().binary("horizon-client")
+                    if not window.schematic_toggle.isChecked() or expected == stock:
+                        raise ValueError("Missing bundled guide control")
+                    for args in ((), ("100.80.12.34:25565", "Guest")):
+                        if Path(launcher.command(*args)[0]) != expected:
+                            raise ValueError("PLAY or JOIN failed to select bundled client")
+                    window.schematic_toggle.click()
+                    if Path(launcher.command()[0]) != stock:
+                        raise ValueError("Disabling the guide failed to restore the stock client")
+                    window.schematic_toggle.click()
+                    if Path(launcher.command(clean=True)[0]) != stock:
+                        raise ValueError("Clean startup did not select the original client")
+                    report["litematica_verified"] = True
                 for i, button in enumerate(window.nav):
                     QTest.mouseClick(button, __import__("PySide6.QtCore", fromlist=["Qt"]).Qt.MouseButton.LeftButton)
                     app.processEvents()

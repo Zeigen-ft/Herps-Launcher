@@ -44,6 +44,28 @@ class DesktopTests(unittest.TestCase):
         self.app.processEvents()
         self.temporary.cleanup()
 
+    def test_schematic_home_switch_and_file_picker(self):
+        import gzip
+        source = Path(self.temporary.name) / "Example project.litematic"
+        source.write_bytes(gzip.compress(b"owned fixture"))
+        self.launcher.schematic_payload = (Path("preview.exe"), "unused")
+        window = Window(self.launcher)
+        try:
+            window.resize(878, 520)
+            window.show()
+            self.app.processEvents()
+            self.assertTrue(window.schematic_toggle.isChecked())
+            window.schematic_toggle.click()
+            self.assertFalse(self.launcher.schematic_enabled([]))
+            window.schematic_toggle.click()
+            self.assertTrue(self.launcher.schematic_enabled([]))
+            with patch("herps_launcher.app.QFileDialog.getOpenFileName", return_value=(str(source), "")):
+                window.import_schematic()
+            self.assertEqual((self.launcher.game / "schematics" / source.name).read_bytes(), source.read_bytes())
+        finally:
+            window.close()
+            window.deleteLater()
+
     def test_settings_keep_full_height_when_window_shrinks(self):
         self.window.navigate(6)
         page = self.window.pages.currentWidget()

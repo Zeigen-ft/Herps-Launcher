@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, 
 from .core import Launcher, GAME, REVISION, build_native, pairs, read_json, tailscale, server_address
 from .javamods.page import JavaModsPage
 from .modpacks.page import ModpacksPage
-from . import __version__
+from . import __version__, schematic_client
 
 STYLE = """
 QWidget { background: #10151d; color: #dde7ee; font-family: 'Segoe UI', 'Helvetica Neue', sans-serif; font-size: 14px; }
@@ -115,7 +115,10 @@ class Window(QMainWindow):
         self.timer.timeout.connect(self.tick)
         self.timer.start(800)
         self.refresh()
-        self.statusBar().showMessage("Select your Herspers Java installation in Settings to get started.")
+        if self.launcher.schematic_payload and self.launcher.config.get("installation"):
+            self.statusBar().showMessage("Import a .litematic on Home, then use PLAY or JOIN. Press M in a world.")
+        else:
+            self.statusBar().showMessage("Select your Herspers Java installation in Settings to get started.")
 
     @staticmethod
     def scroll_area(content):
@@ -198,6 +201,15 @@ class Window(QMainWindow):
         row.addWidget(self.profile, 1)
         self.button(row, "+ New profile", self.new_profile)
         box.addLayout(row)
+        if self.launcher.schematic_payload:
+            self.setWindowTitle(self.windowTitle() + " · Litematica 0.5.0")
+            self.schematic_toggle = QCheckBox("Litematica · Press M in game")
+            self.schematic_toggle.clicked.connect(self.toggle_schematic)
+            box.addWidget(self.schematic_toggle)
+            row = QHBoxLayout()
+            self.button(row, "Import .litematic…", self.import_schematic)
+            self.button(row, "Open schematics", lambda: self.open_path(self.launcher.game / "schematics"))
+            box.addLayout(row)
         self.summary = QLabel()
         self.summary.setWordWrap(True)
         box.addWidget(self.summary)
@@ -212,6 +224,20 @@ class Window(QMainWindow):
         self.activity = QListWidget()
         box.addWidget(self.activity, 1)
         self.button(box, "Open launcher and game logs", lambda: self.open_path(self.launcher.state))
+
+    def toggle_schematic(self, enabled):
+        def update():
+            self.require_idle()
+            self.launcher.set_schematic_enabled(enabled)
+        self.guard(update)
+        self.refresh()
+
+    def import_schematic(self):
+        self.require_idle()
+        path, _ = QFileDialog.getOpenFileName(self, "Import a schematic", "", "Litematica (*.litematic)")
+        if path:
+            saved = schematic_client.import_file(self.launcher.game, Path(path))
+            self.statusBar().showMessage(f"Saved {saved.name}. With Litematica on, press M in game and choose Load schematic.")
 
     def change_profile(self, value):
         if self.busy():
@@ -312,6 +338,8 @@ class Window(QMainWindow):
 
     def rollback(self):
         self.require_idle()
+        if self.launcher.schematic_payload:
+            self.launcher.set_schematic_enabled(False)
         for mod in self.launcher.mods():
             if mod.native:
                 self.launcher.set_enabled(mod, False)
@@ -587,12 +615,23 @@ class Window(QMainWindow):
         self.modpacks.refresh_profile()
         try:
             self.mod_entries = self.launcher.mods()
+            if self.launcher.schematic_payload:
+                conflict = any(m.native and self.launcher.enabled(m) for m in self.mod_entries)
+                self.schematic_toggle.setEnabled(not conflict)
+                self.schematic_toggle.setChecked(self.launcher.schematic_enabled(self.mod_entries))
+                self.schematic_toggle.setText("Litematica unavailable · Native mods enabled" if conflict
+                                              else "Litematica · Press M in game")
             self.mod_list.clear()
             for m in self.mod_entries:
                 self.mod_list.addItem(f"{'ON' if self.launcher.enabled(m) else 'OFF'}   {m.name}  {m.version}   ·   {'native build' if m.native else 'runtime / content'}")
             selected = pairs(self.launcher.game / "horizon-graphics.txt").get("pickedShaderPack", "")
             active_mods = sum(self.launcher.enabled(m) for m in self.mod_entries)
-            self.summary.setText(f"Java {GAME}  ·  Profile: {self.launcher.config['profile']}\n{active_mods} active runtime/native packages  ·  Java data ports: Java Mods page  ·  Shader: {selected or 'Default'}")
+            if self.launcher.schematic_payload:
+                guide = "ON" if self.schematic_toggle.isChecked() else "OFF"
+                summary = f"Litematica {guide}  ·  {active_mods} other active packages"
+            else:
+                summary = f"{active_mods} active runtime/native packages"
+            self.summary.setText(f"Java {GAME}  ·  Profile: {self.launcher.config['profile']}\n{summary}  ·  Java data ports: Java Mods page  ·  Shader: {selected or 'Default'}")
             self.shader_list.clear()
             for path in sorted((self.launcher.game / "shaderpacks").glob("*")):
                 if path.is_file() and path.suffix in (".zip", ".hshader"):

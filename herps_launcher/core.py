@@ -20,7 +20,7 @@ import uuid
 import zipfile
 from dataclasses import dataclass
 
-from . import perf_server
+from . import perf_server, schematic_client
 
 REVISION = "7301f6fdd7f470b11317276e7a11b4dc615c137a"
 GAME = "26.3"
@@ -263,6 +263,7 @@ class Launcher:
         }
         self.child = None
         self.performance_host = None
+        self.schematic_payload = schematic_client.bundled()
         self.log_stream = None
         self.session = None
         self.pending_file = self.state / "pending-session.json"
@@ -485,9 +486,24 @@ class Launcher:
         return hashlib.sha256(json.dumps({"revision": REVISION, "target": target(), "engine": self.installation().metadata.get("engine_source"),
             "mods": [(m.id, digest(m.path)) for m in mods]}, sort_keys=True).encode()).hexdigest()
 
+    def schematic_enabled(self, mods):
+        # An existing compiled mod set always has priority. The packaged client
+        # cannot include arbitrary third-party native extensions.
+        return bool(self.schematic_payload and
+                    not any(m.native and self.enabled(m) for m in mods) and
+                    self.config.get("schematic_profiles", {}).get(self.config["profile"], True))
+
+    def set_schematic_enabled(self, enabled):
+        if enabled and any(m.native and self.enabled(m) for m in self.mods()):
+            raise ValueError("Choose a profile with no enabled native mods to use bundled Litematica.")
+        self.config.setdefault("schematic_profiles", {})[self.config["profile"]] = bool(enabled)
+        self.save()
+
     def native_binary(self):
         mods = [m for m in self.mods() if m.native and self.enabled(m)]
         if not mods:
+            if self.schematic_enabled(mods):
+                return schematic_client.verified(self.schematic_payload)
             return None
         build = self.state / "native" / self.build_key(mods)
         receipt = read_json(build / "receipt.json") if (build / "receipt.json").exists() else {}
