@@ -213,29 +213,6 @@ class Installation:
                 raise ValueError(f"Installation binary changed: {name}. Re-extract a clean package; your saves are kept separately")
         return cls(root, bins, assets, metadata)
 
-    def matching_native_source(self, current: str) -> str:
-        """Prefer an existing compatible selection, then the shipped sibling."""
-        engine = self.metadata.get("engine_source") or {}
-        tree, patches = engine.get("prepared_tree_sha256"), engine.get("patches_sha256")
-        if not tree or not patches:
-            return current
-        base = self.root.parent
-        if base.name.lower() == "game" and self.root.suffix != ".app":
-            base = base.parent
-        for folder in (current, str(base / "engine-source")):
-            if not folder:
-                continue
-            try:
-                stamp = read_json(Path(folder) / ".herspers-prepared.json")
-                if (stamp.get("upstream", {}).get("commit") == REVISION
-                        and stamp.get("tree_sha256") == tree
-                        and stamp.get("patches_sha256") == patches):
-                    return folder
-            except (OSError, ValueError, AttributeError):
-                continue
-        # Leave custom paths visible. build_native still validates the entire tree.
-        return current
-
     def binary(self, name):
         return self.binaries / (name + (".exe" if self.root.suffix != ".app" else ""))
 

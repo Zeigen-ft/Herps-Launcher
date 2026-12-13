@@ -14,14 +14,14 @@
 [Setup]
 AppId=io.herspers.herps-launcher
 AppName=Herps Launcher
-AppVersion=0.2.0
+AppVersion=0.1.0
 DefaultDirName={localappdata}\Programs\Herps Launcher
 DefaultGroupName=Herps Launcher
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir={#Output}
-OutputBaseFilename=Herps-Launcher-0.2.0-Windows-x64-Setup
+OutputBaseFilename=Herps-Launcher-0.1.0-Windows-x64-Setup
 Compression=lzma2
 SolidCompression=yes
 UninstallDisplayIcon={app}\Herps Launcher\Herps Launcher.exe

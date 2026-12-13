@@ -1,6 +1,6 @@
 # Complete installation and user guide
 
-**Herspers Minecraft Launcher / Herps Launcher 0.2.0 — prerelease candidate**
+**Herspers Minecraft Launcher / Herps Launcher 0.1.0 — prerelease candidate**
 
 Official home: [Zeigen-ft/Herps-Launcher](https://github.com/Zeigen-ft/Herps-Launcher).
 For a shorter route, read [QUICK_START.md](QUICK_START.md).
@@ -60,8 +60,10 @@ Mac architecture rather than assuming Rosetta compatibility.
 ## Download the correct files
 
 1. Open [the repository's Releases page](https://github.com/Zeigen-ft/Herps-Launcher/releases).
-   Look for **0.2.0**. Before publication use the release-ready artifact
-   from the matching 0.2.0 build. Older releases cannot load this add-on.
+   The owner publishes releases manually. If none exists, use the successful
+   **destination** CI links in [the migration report](docs/migration/README.md).
+   The destination is currently private; only authorized users can access its
+   releases/artifacts. This guide does not change repository visibility.
 2. Check the version, prerelease label, source commit and known issues. Do not
    substitute older game-only or Bedrock packages with similar names.
 3. Identify your computer:
@@ -73,11 +75,10 @@ Mac architecture rather than assuming Rosetta compatibility.
 
 | Computer | Intended release asset |
 | --- | --- |
-| Windows x64 installer | `Herps-Launcher-0.2.0-Windows-x64-Setup.exe` |
-| Windows x64 portable alternative | `Herps-Launcher-0.2.0-Windows-x64-Portable.zip` |
-| macOS Intel | `Herps-Launcher-0.2.0-macOS-Intel.dmg` |
-| macOS Apple Silicon | `Herps-Launcher-0.2.0-macOS-Apple-Silicon.dmg` |
-| Optional Litematica for all platforms | `Herps-Litematica-0.2.0.herpsaddon` via Java Mods → Install Litematica… |
+| Windows x64 installer | `Herps-Launcher-0.1.0-Windows-x64-Setup.exe` |
+| Windows x64 portable alternative | `Herps-Launcher-0.1.0-Windows-x64-Portable.zip` |
+| macOS Intel | `Herps-Launcher-0.1.0-macOS-Intel.dmg` |
+| macOS Apple Silicon | `Herps-Launcher-0.1.0-macOS-Apple-Silicon.dmg` |
 | Optional standalone native content | `herspers_rl_chainmail-0.1.0.hmod` — already bundled; use the launcher's guarded installer |
 | Guides/notices | `INSTALLATION.md`, `QUICK_START.md`, release notes and licence notices |
 
@@ -100,7 +101,7 @@ A matching hash proves integrity, not an authenticated publisher signature.
 2. Run:
 
    ```powershell
-   Get-FileHash -Algorithm SHA256 -LiteralPath '.\Herps-Launcher-0.2.0-Windows-x64-Setup.exe'
+   Get-FileHash -Algorithm SHA256 -LiteralPath '.\Herps-Launcher-0.1.0-Windows-x64-Setup.exe'
    ```
 
 3. Compare all **64 hexadecimal digits** with the same filename in
@@ -113,8 +114,8 @@ A matching hash proves integrity, not an authenticated publisher signature.
 Open Terminal and run, substituting your actual file path/architecture:
 
 ```bash
-shasum -a 256 "$HOME/Downloads/Herps-Launcher-0.2.0-macOS-Apple-Silicon.dmg"
-hdiutil verify "$HOME/Downloads/Herps-Launcher-0.2.0-macOS-Apple-Silicon.dmg"
+shasum -a 256 "$HOME/Downloads/Herps-Launcher-0.1.0-macOS-Apple-Silicon.dmg"
+hdiutil verify "$HOME/Downloads/Herps-Launcher-0.1.0-macOS-Apple-Silicon.dmg"
 ```
 
 For Intel use the Intel filename. Compare all 64 digits with the manifest.
@@ -131,7 +132,7 @@ If updating, [back up the complete support folder](#back-up-worlds) first.
 
 1. Close all Minecraft clients, Herps launchers and servers normally.
 2. Extract the CI outer ZIP if applicable. Do not run files from inside a ZIP.
-3. Run the verified `Herps-Launcher-0.2.0-Windows-x64-Setup.exe`.
+3. Run the verified `Herps-Launcher-0.1.0-Windows-x64-Setup.exe`.
 4. Choose a short ordinary folder you own. The installer checks payload path
    length; if rejected, choose a shorter path rather than changing Windows policy.
 5. Select the optional desktop shortcut if wanted; finish installation.

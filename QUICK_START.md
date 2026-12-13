@@ -5,9 +5,10 @@ Packages are prerelease candidates. Minecraft resources are not included.
 
 ## 1. Download
 
-Choose the **0.2.0** installer for Windows x64 or the DMG for Mac Intel or
-Apple Silicon from [Releases](https://github.com/Zeigen-ft/Herps-Launcher/releases).
-For testing before publication, use the matching release-ready artifact.
+Choose your platform from the [verified packages](release/0.1.0/README.md):
+**Windows x64**, **Mac Intel**, or **Mac Apple Silicon**.
+For the current development branch, use the
+[verified Windows candidate](docs/DISTANT-TERRAIN-EDGE-WINDOWS-CANDIDATE.md).
 
 Download the matching checksum file. Compare your installer/ZIP/DMG's SHA-256
 using [these instructions](INSTALLATION.md#verify-downloads).
@@ -23,20 +24,6 @@ For Actions downloads, extract the outer artifact ZIP first.
 Back up existing worlds before replacing an installation. Close its game,
 launcher and any server using those binaries. Review verified-app security
 prompts; do not disable antivirus or Gatekeeper.
-
-### Updating from 0.1.0
-
-[Back up your data](INSTALLATION.md#back-up-worlds) before installation.
-Keep the support folder. Use Settings → Validate installation, check the selected
-game folder and test a fresh profile before opening a backed-up world. Reuse
-your existing resources if validation succeeds. Keep your multiplayer player name.
-
-### Optional Litematica
-
-Download `Herps-Litematica-0.2.0.herpsaddon` separately. In **Java Mods** choose
-**Install Litematica…** and select that file once. Choose **Open Litematica
-schematic…**, select a local `.litematic` and stage a region. Use **PLAY** and
-type `/lite load` in a test world. See [the guide](docs/herps/java-mods.md).
 
 ## 3. Prepare Minecraft resources — first time only
 

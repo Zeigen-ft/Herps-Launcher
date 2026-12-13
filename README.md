@@ -4,14 +4,14 @@ A desktop launcher for the native Rust **Herspers Minecraft** client, with
 profiles, saves and supported native content. Targets **Minecraft Java Edition
 26.3 resources**. Current packages are **prerelease candidates**.
 
-[Downloads](https://github.com/Zeigen-ft/Herps-Launcher/releases) · [Quick start](QUICK_START.md) ·
+[Downloads](release/0.1.0/README.md) · [Quick start](QUICK_START.md) ·
 [Complete installation guide](INSTALLATION.md) · [Support matrix](docs/HERPS-SUPPORT.md)
 
 ## Run Herps Launcher
 
 1. **Download** the verified Windows x64, Mac Intel or Mac Apple Silicon package.
-   Look for **0.2.0** and check its SHA-256. [Litematica](docs/herps/java-mods.md)
-   comes as one optional download for all three platforms.
+   Check its SHA-256. This branch's latest Windows build is
+   [here](docs/DISTANT-TERRAIN-EDGE-WINDOWS-CANDIDATE.md).
 2. **Install.** Windows: run Setup or extract the entire portable ZIP. Mac: copy
    **both apps** from the DMG to Applications.
 3. **Get the requirements.** Install **JDK 25**, install/start your owned
@@ -38,11 +38,6 @@ Use **Herps Launcher → PLAY** for launcher-managed profiles.
 ## Profiles, mods and multiplayer
 
 - **Profiles:** create/select them on Home. Keep existing worlds backed up.
-- **In-game schematics:** [Herps Litematica 0.4.0](native/litematica/README.md)
-  is a [standalone .hnmod](downloads/Herps-Litematica-0.4.0.hnmod). Import it under **Mods**, enable it and rebuild.
-  Press **M** and choose **Load schematic** in single-player or multiplayer.
-  To package it from this checkout, run `python tools/build_litematica_native.py`
-  with Python 3.11 or newer. The output is in `dist/native/`.
 - **Native mods:** use Mods and follow each package's profile requirements.
   [Chainmail Plate and Boots](INSTALLATION.md#test-chainmail-plate-and-boots)
   starts disabled and requires an explicitly selected fresh disposable profile.

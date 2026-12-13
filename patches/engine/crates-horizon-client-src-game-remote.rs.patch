@@ -33,31 +33,7 @@
              server_links: Vec::new(),
              debug_query: Default::default(),
              transfer: None,
-@@ -911,5 +923,6 @@
-     /// Disconnect and return to the multiplayer screen (DisconnectedScreen).
-     pub(super) fn leave_server(&mut self, reason: Option<String>) -> Result<()> {
-+        self.litematic = None;
-         if reason.is_none() && self.integrated.as_ref().is_some_and(|s| !s.stopped()) {
-             return self.begin_closing_save(false);
-         }
-@@ -1021,6 +1034,16 @@
-             r.session.send(packet);
-         }
-     }
-+    pub(super) fn send_quiet_batch(&self, mod_id: &str, lines: &[String]) {
-+        for data in horizon_protocol::quiet::encode(mod_id, lines) {
-+            self.send(horizon_protocol::packets::play::Serverbound::CustomPayload(
-+                horizon_protocol::packets::configuration::CustomPayload {
-+                    channel: horizon_protocol::quiet::CHANNEL.into(),
-+                    data,
-+                },
-+            ));
-+        }
-+    }
-     fn next_sequence(&mut self) -> i32 {
-         let r = self.remote.as_mut().expect("remote");
-         r.sequence += 1;
-@@ -1456,6 +1479,7 @@
+@@ -1456,6 +1468,7 @@
          if loaded && self.remote.as_ref().is_some_and(|r| !r.loaded_sent) {
              self.send(S::PlayerLoaded(Empty));
              let r = self.remote.as_mut().unwrap();
@@ -65,7 +41,7 @@
              r.loaded_sent = true;
              r.level_load.finish();
          }
-@@ -1465,8 +1489,8 @@
+@@ -1465,8 +1478,8 @@
      /// Process what the network thread received (once per frame, like the
      /// client's packet processor), in order. Chunk packets get
      /// `CHUNK_PACKETS_PER_FRAME`: once a frame has spent it, the events from
@@ -76,7 +52,7 @@
      /// A chunk packet still decoding holds
      /// back what follows it.
      pub(super) fn poll_remote(&mut self) -> Result<()> {
-@@ -1476,7 +1500,10 @@
+@@ -1476,7 +1489,10 @@
          let mut events = std::mem::take(&mut r.backlog);
          // Chunk packets start decoding now; the frame that reaches one in
          // order inserts its column.
@@ -88,7 +64,7 @@
              events.push_back(match event {
                  Event::Packet(p) if matches!(*p, C::LevelChunkWithLight(_)) => {
                      match r.decoder.submit(r.chunk_format.clone(), p) {
-@@ -1490,19 +1517,37 @@
+@@ -1490,19 +1506,37 @@
          let overdue = r
              .backlog_since
              .is_some_and(|since| since.elapsed() >= BACKLOG_LIMIT);
@@ -137,7 +113,7 @@
                  events.push_front(item);
                  break;
              }
-@@ -1522,12 +1567,19 @@
+@@ -1522,12 +1556,19 @@
                              break;
                          }
                          Next::Lost => {
@@ -160,7 +136,7 @@
                      }
                      chunks += started.map_or(Duration::ZERO, |t| t.elapsed());
                      continue;
-@@ -1549,6 +1601,7 @@
+@@ -1549,6 +1590,7 @@
                      // handleLogin: the level loading screen replaces any dialog.
                      self.close_dialogs();
                      if let Some(r) = self.remote.as_mut() {
@@ -168,7 +144,7 @@
                          r.joined = true;
                          // handleLogin: startWaitingForNewLevel with Reason.OTHER.
                          r.profile = uuid;
-@@ -1626,6 +1679,11 @@
+@@ -1626,6 +1668,11 @@
                  Event::ShowDialog(dialog) => self.show_dialog(&dialog),
                  Event::ClearDialog => self.clear_dialog(),
                  Event::CodeOfConduct(text) => self.handle_code_of_conduct(text),
@@ -180,7 +156,7 @@
                  Event::DecodeError(e) => {
                      if let Some(r) = self.remote.as_mut() {
                          r.decode_errors += 1;
-@@ -1654,7 +1712,16 @@
+@@ -1654,7 +1701,16 @@
                          return Ok(());
                      }
                      let retry = self.reconnect_after(&reason, from_server);
@@ -198,15 +174,7 @@
                      self.offer_reconnect(retry);
                      return Ok(());
                  }
-@@ -1801,6 +1868,7 @@
-         self.mount = Default::default();
-         self.set_mode_id(spawn.game_type);
-         self.dim = Dim::from_id(&spawn.dimension);
-+        self.litematic = None;
-         // ClientPacketListener.handleLogin / handleRespawn: the server's
-         // Player.getLastDeathLocation, for the recovery compass.
-         self.level.last_death = spawn
-@@ -1865,6 +1933,7 @@
+@@ -1865,6 +1921,7 @@
          self.streaming.sky_light = has_sky;
          self.streaming.nether_shading = self.dim == Dim::Nether;
          // The seed in SpawnInfo is already the hashed one the client's BiomeManager holds.
@@ -214,7 +182,7 @@
          self.streaming.biome_zoom = horizon_core::biome::BiomeZoom::new(spawn.seed);
          self.player = None;
          // handleLogin / handleRespawn: LocalPlayer.setPortalCooldown, so a
-@@ -1898,8 +1967,11 @@
+@@ -1898,8 +1955,11 @@
          for &(x, z) in &gone {
              freed.extend(self.streaming.forget(&mut self.world, x, z));
          }
@@ -227,7 +195,7 @@
          }
          horizon_client::chunk::free_columns(freed, gone.len());
          // One pass for all of them.
-@@ -2750,17 +2822,25 @@
+@@ -2750,17 +2810,25 @@
              // ClientCommonPacketListenerImpl.handlePostEffects.
              C::PostEffects(p) => self.post_effects = p.effects,
              C::SetCamera(p) => self.remote_set_camera(p.camera_id),
@@ -256,7 +224,7 @@
                  }
              }
              C::ChunkBatchFinished(_) => {
-@@ -9203,6 +9283,14 @@
+@@ -9203,6 +9271,14 @@
      use super::synced_local_use;
  
      #[test]
