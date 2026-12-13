@@ -81,7 +81,33 @@ def install(launcher, payload, confirm):
         launcher.release()
 
 
+def check_package(stock):
+    """Test the frozen payload using disposable data, without touching the active profile."""
+    with tempfile.TemporaryDirectory() as tmp:
+        support = Path(tmp)
+        (support / "resources/26.3").mkdir(parents=True)
+        json_write(support / "herps-launcher/settings.json",
+                   {"profile": "default", "installation": str(stock), "profiles": ["default"]})
+        launcher = Launcher(support)
+        payload = Path(sys._MEIPASS) / "payload"
+        if not install(launcher, payload, lambda _: True):
+            raise ValueError("Package installation test failed")
+        client = launcher.native_binary()
+        if not client or digest(client) != digest(payload / "client.bin"):
+            raise ValueError("Packaged build was not selected")
+        mod, = launcher.mods()
+        launcher.set_enabled(mod, False)
+        if launcher.native_binary() is not None:
+            raise ValueError("Disabling the mod failed")
+    return 0
+
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--check-package":
+        try:
+            return check_package(Path(sys.argv[2]).resolve(strict=True))
+        except Exception:
+            return 1
     import ctypes
     message = ctypes.windll.user32.MessageBoxW
     def show(text, flags=0):
