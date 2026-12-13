@@ -12,7 +12,7 @@ from PySide6.QtCore import Qt, QThread, QTimer, Signal, QUrl, QLockFile
 from PySide6.QtGui import QDesktopServices, QFont
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout,
     QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QMainWindow, QMessageBox,
-    QPushButton, QSpinBox, QStackedWidget, QTextEdit, QVBoxLayout, QWidget)
+    QPushButton, QScrollArea, QLayout, QSpinBox, QStackedWidget, QTextEdit, QVBoxLayout, QWidget)
 
 from .core import Launcher, GAME, REVISION, build_native, pairs, read_json, tailscale, server_address
 from .javamods.page import JavaModsPage
@@ -21,6 +21,8 @@ from . import __version__
 
 STYLE = """
 QWidget { background: #10151d; color: #dde7ee; font-family: 'Segoe UI', 'Helvetica Neue', sans-serif; font-size: 14px; }
+QScrollArea { border: none; }
+QLineEdit, QComboBox, QSpinBox { min-height: 21px; }
 QMainWindow { background: #10151d; }
 QLabel#brand { color: #a4f0b3; font-size: 23px; font-weight: 800; padding: 18px 4px; }
 QLabel#heading { font-size: 30px; font-weight: 700; padding-bottom: 12px; }
@@ -30,7 +32,7 @@ QPushButton { background: #23303e; border: 1px solid #354658; border-radius: 8px
 QPushButton:hover { background: #304656; border-color: #7cbe99; }
 QPushButton:disabled { color: #7b8895; background: #202731; }
 QPushButton#play { background: #91edab; color: #10271b; font-size: 24px; font-weight: 800; padding: 22px; }
-QPushButton#nav { border: none; background: transparent; padding: 14px; }
+QPushButton#nav { border: none; background: transparent; padding: 10px 14px; }
 QPushButton#nav:checked { background: #263b35; color: #a4f0b3; }
 QLineEdit, QComboBox, QSpinBox, QListWidget, QTextEdit { background: #19222e; border: 1px solid #344252; border-radius: 7px; padding: 9px; selection-background-color: #31574a; }
 QListWidget::item { padding: 12px; border-bottom: 1px solid #293544; }
@@ -65,11 +67,11 @@ class Window(QMainWindow):
         self.server_entries = []
         self.setWindowTitle(f"Herps Launcher · {__version__}")
         self.resize(1130, 790)
-        self.setMinimumSize(900, 640)
+        self.setMinimumSize(700, 440)
         shell = QWidget()
         layout = QHBoxLayout(shell)
-        layout.setContentsMargins(20, 18, 26, 18)
-        layout.setSpacing(28)
+        layout.setContentsMargins(12, 8, 14, 8)
+        layout.setSpacing(14)
         sidebar = QVBoxLayout()
         brand = QLabel("HERPS\nLAUNCHER")
         brand.setObjectName("brand")
@@ -89,8 +91,9 @@ class Window(QMainWindow):
         sidebar.addWidget(badge)
         side = QWidget()
         side.setLayout(sidebar)
-        side.setFixedWidth(195)
-        layout.addWidget(side)
+        rail = self.scroll_area(side)
+        rail.setFixedWidth(190)
+        layout.addWidget(rail)
         layout.addWidget(self.pages, 1)
         self.setCentralWidget(shell)
         self.home_page()
@@ -109,10 +112,18 @@ class Window(QMainWindow):
         self.refresh()
         self.statusBar().showMessage("Select your Herspers Java installation in Settings to get started.")
 
+    @staticmethod
+    def scroll_area(content):
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        content.layout().setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
+        area.setWidget(content)
+        return area
+
     def page(self, title, description):
         page = QWidget()
         box = QVBoxLayout(page)
-        box.setSpacing(14)
+        box.setSpacing(10)
         heading = QLabel(title)
         heading.setObjectName("heading")
         box.addWidget(heading)
@@ -120,7 +131,7 @@ class Window(QMainWindow):
         label.setWordWrap(True)
         label.setObjectName("muted")
         box.addWidget(label)
-        self.pages.addWidget(page)
+        self.pages.addWidget(self.scroll_area(page))
         return box
 
     def button(self, layout, label, function):
@@ -186,6 +197,7 @@ class Window(QMainWindow):
         self.summary.setWordWrap(True)
         box.addWidget(self.summary)
         self.home_tail = QLabel("Tailscale · status not checked")
+        self.home_tail.setWordWrap(True)
         self.home_tail.setObjectName("muted")
         box.addWidget(self.home_tail)
         self.play = self.button(box, "PLAY  →", self.play_game)
@@ -335,11 +347,24 @@ class Window(QMainWindow):
         self.refresh()
 
     def multiplayer_page(self):
-        box = self.page("Multiplayer", "Private Tailscale multiplayer uses the existing Herspers joining flow. Both computers must be connected and allowed to reach each other in Tailscale.")
+        box = self.page("Multiplayer", "Connect both PCs to Tailscale. Type stop in the host console to save and shut down.")
+        hosts = QHBoxLayout()
+        self.button(hosts, "Host regular server", self.host)
+        if platform.system() == "Windows":
+            self.button(hosts, "Host performance server", self.host_performance_server)
+        box.addLayout(hosts)
+        if platform.system() == "Windows":
+            self.performance_info = QLabel()
+            self.performance_info.setWordWrap(True)
+            self.performance_info.setTextFormat(Qt.TextFormat.PlainText)
+            self.update_performance_info()
+            box.addWidget(self.performance_info)
+            self.button(box, "Configure performance server…", self.configure_performance_server)
         self.tail_status = QLabel("Tailscale status has not been checked")
         box.addWidget(self.tail_status)
         self.button(box, "Refresh Tailscale status", lambda: self.start_work(lambda progress: tailscale(), self.tail_result))
         form = QFormLayout()
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         self.address = QLineEdit()
         self.address.setPlaceholderText("100.80.12.34:25565")
         self.player_name = QLineEdit()
@@ -359,8 +384,13 @@ class Window(QMainWindow):
         self.button(row, "Remove favorite", self.remove_server)
         self.button(row, "JOIN →", self.join)
         box.addLayout(row)
-        self.button(box, "Open existing hosting console", self.host)
-        box.addWidget(QLabel("Keep the hosting console open; type stop there to save the world.\nThe launcher does not change server authentication or existing server configuration."))
+        self.tail_status.setWordWrap(True)
+
+    def update_performance_info(self):
+        settings = self.launcher.config.get("performance_server")
+        self.performance_info.setText(
+            f"Performance world · {settings['world']}   (port {settings['port']})"
+            if settings else "Choose an existing world when you first host a performance server.")
 
     def tail_result(self, result):
         status = ("CONNECTED · " if result["connected"] else "OFFLINE · ") + result["message"] + " · " + ", ".join(result.get("ips", []))
@@ -414,11 +444,55 @@ class Window(QMainWindow):
             script.chmod(0o700)
             subprocess.Popen(["/usr/bin/open", "-a", "Terminal", str(script)])
 
+    def configure_performance_server(self):
+        self.require_idle()
+        settings = self.launcher.config.get("performance_server", {})
+        default_checkout = Path.home() if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[1]
+        checkout = QFileDialog.getExistingDirectory(self, "Select the extracted optimized server folder or built Herps checkout",
+                                                    settings.get("checkout", str(default_checkout)))
+        if not checkout:
+            return False
+        world = QFileDialog.getExistingDirectory(self, "Select the world folder inside your server copy",
+                                                 settings.get("world", str(self.launcher.support / "servers")))
+        if not world:
+            return False
+        port, accepted = QInputDialog.getInt(self, "Performance server", "TCP port",
+                                              settings.get("port", 25565), 1, 65535)
+        if not accepted:
+            return False
+        self.launcher.set_performance_server(checkout, world, port)
+        self.update_performance_info()
+        self.statusBar().showMessage("Performance server settings saved.")
+        return True
+
+    def host_performance_server(self):
+        self.require_idle()
+        if not self.launcher.config.get("performance_server") and not self.configure_performance_server():
+            return
+        settings = self.launcher.config["performance_server"]
+        prompt = QMessageBox(self)
+        prompt.setWindowTitle("Start performance server?")
+        prompt.setTextFormat(Qt.TextFormat.PlainText)
+        prompt.setText(f"Start on port {settings['port']} and save changes to this world?\n\n{settings['world']}\n\nServer program folder\n{settings['checkout']}")
+        prompt.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel)
+        prompt.setDefaultButton(QMessageBox.StandardButton.Cancel)
+        if prompt.exec() != QMessageBox.StandardButton.Yes:
+            return
+        self.start_work(lambda _progress: self.launcher.launch_performance_server(), self.performance_server_started)
+
+    def performance_server_started(self, address):
+        self.address.setText(address)
+        self.statusBar().showMessage(f"Server console opened for {address}. Wait for Done before joining.")
+
     def settings_page(self):
         box = self.page("Settings", "Keep your game installation and data separate. Default profile reuses existing Herspers saves; new profiles start with their own game folders.")
         form = QFormLayout()
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         self.installation_path = QLineEdit(self.launcher.config["installation"])
         self.source = QLineEdit(self.launcher.config.get("native_source", ""))
+        for field in (self.installation_path, self.source):
+            field.setToolTip(field.text())
+            field.textChanged.connect(field.setToolTip)
         self.width, self.height, self.distance = QSpinBox(), QSpinBox(), QSpinBox()
         self.width.setRange(640, 7680)
         self.height.setRange(480, 4320)

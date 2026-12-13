@@ -1,0 +1,42 @@
+name: Portable Windows hosting launcher
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/resizable-performance-launcher]
+    paths: ['herps_launcher/**', '.github/workflows/portable-host-ui.yml', 'tools/repack_host_ui.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Fetch verified multiplayer RC1 package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/14704388132/zip" > rc1.zip
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash rc1.zip).Hash -ne '1c8616aa67d1f6b83472cb17696fa6154f64d7cbd3adb661c04460bf8775de8a') { throw 'RC1 archive verification failed' }
+          python -m zipfile -e rc1.zip rc1
+          $portable = Get-ChildItem 'rc1/*.zip'
+          if ($portable.Count -ne 1) { throw 'Expected one portable package' }
+          python -m zipfile -e $portable.FullName base
+      - run: python -m pip install -r herps_launcher/requirements.txt
+      - name: Build launcher and verify all seven pages with the RC1 game
+        run: python tools/repack_host_ui.py
+      - name: Test resize and host selection
+        run: python -m unittest discover -s tests -p "test_herps_ui.py" -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Herps-Launcher-Portable-Dual-Host-Windows-x64
+          path: dist/portable/
+          include-hidden-files: true
+          if-no-files-found: error
