@@ -12,7 +12,7 @@ from PySide6.QtCore import Qt, QThread, QTimer, Signal, QUrl, QLockFile
 from PySide6.QtGui import QDesktopServices, QFont
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout,
     QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QMainWindow, QMessageBox,
-    QPushButton, QScrollArea, QLayout, QSpinBox, QStackedWidget, QTextEdit, QVBoxLayout, QWidget)
+    QPushButton, QScrollArea, QSizePolicy, QLayout, QSpinBox, QStackedWidget, QTextEdit, QVBoxLayout, QWidget)
 
 from .core import Launcher, GAME, REVISION, build_native, pairs, read_json, tailscale, server_address
 from .javamods.page import JavaModsPage
@@ -390,6 +390,12 @@ class Window(QMainWindow):
         self.button(row, "JOIN →", self.join)
         box.addLayout(row)
         self.tail_status.setWordWrap(True)
+        # Long notices and world paths must wrap inside the viewport on Windows.
+        for label in box.parentWidget().findChildren(QLabel):
+            if label.wordWrap():
+                policy = label.sizePolicy()
+                policy.setHorizontalPolicy(QSizePolicy.Policy.Ignored)
+                label.setSizePolicy(policy)
 
     def update_performance_info(self):
         settings = self.launcher.config.get("performance_server")

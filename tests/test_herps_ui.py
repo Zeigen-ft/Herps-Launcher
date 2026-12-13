@@ -68,12 +68,15 @@ class DesktopTests(unittest.TestCase):
                 window.resize(878, 520)
                 window.show()
                 window.navigate(5)
-                self.app.processEvents()
+                QTest.qWait(100)  # Allow Qt to deliver deferred layout and scrollbar changes.
                 page = window.pages.currentWidget()
                 buttons = {b.text(): b for b in page.findChildren(QPushButton)}
                 for text in ("Host regular server", "Host performance server"):
                     button = buttons[text]
-                    self.assertEqual(button.visibleRegion().boundingRect().size(), button.size())
+                    self.assertEqual(button.visibleRegion().boundingRect().size(), button.size(),
+                                     (text, page.viewport().size(), page.widget().size(),
+                                      [(type(c).__name__, c.minimumSizeHint().width())
+                                       for c in page.widget().children() if hasattr(c, "minimumSizeHint")]))
                     QTest.mouseClick(button, Qt.MouseButton.LeftButton)
                 regular.assert_called_once_with()
                 performance.assert_called_once_with()
