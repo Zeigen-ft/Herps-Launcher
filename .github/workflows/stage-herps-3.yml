@@ -1,0 +1,52 @@
+name: Stage verified Herps 3.0.0 assets
+on:
+  push:
+    branches: [release/stage-herps-3]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  stage:
+    if: github.repository == 'Zeigen-ft/Herps-Launcher'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify pinned build and both archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          gh api "$api/actions/runs/49116588423" | jq -e '.head_sha == "c003353502b729eccba215e77af4fdbee4dfa006" and .conclusion == "success"'
+          gh api "$api/releases/480464471" | jq -e '.draft and .tag_name == "v3.0.0" and .target_commitish == "c003353502b729eccba215e77af4fdbee4dfa006"'
+          gh api "$api/actions/artifacts/16676434851/zip" > setup.zip
+          gh api "$api/actions/artifacts/16677157786/zip" > portable.zip
+          echo 'c49661ba5d69ce3723935911f9a1e9f0f21587cf7e08a36be3b9ec071a83eccb  setup.zip' | sha256sum -c -
+          echo '8366e4b1cdb862e0a790eb31361c2248e40d867afae2c09c76edc44a2132d636  portable.zip' | sha256sum -c -
+          mkdir assets
+          unzip -j setup.zip 'Herps-Launcher-3.0.0-Windows-x64-Setup.exe' -d assets
+          unzip -tq portable.zip
+          mv portable.zip assets/Herps-Launcher-3.0.0-Windows-x64-Portable.zip
+          cp release-media/* docs/HERPS-3.md LICENSE THIRD_PARTY_NOTICES.md assets/
+          zip -q -r assets/LICENSES.zip licenses
+          cd assets
+          sha256sum * > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - name: Attach to draft and verify every upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd assets
+          for asset in *; do
+            hash=$(sha256sum "$asset" | cut -d' ' -f1)
+            gh api "repos/$GITHUB_REPOSITORY/releases/480464471" | jq -e '.draft and .tag_name == "v3.0.0"' >/dev/null
+            current=$(gh api "repos/$GITHUB_REPOSITORY/releases/480464471/assets" --jq ".[] | select(.name == \"$asset\") | .digest")
+            if [[ -z "$current" ]]; then
+              gh release upload v3.0.0 "$asset" -R "$GITHUB_REPOSITORY"
+            fi
+            gh api "repos/$GITHUB_REPOSITORY/releases/480464471/assets" | jq -e --arg asset "$asset" --arg digest "sha256:$hash" 'any(.[]; .name == $asset and .state == "uploaded" and .digest == $digest)' || { echo "::error::Failed to verify $asset"; exit 1; }
+          done
