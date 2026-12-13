@@ -24,8 +24,8 @@ def main():
                                   helpers / "horizon-port-pack.exe", target())
     if payload:
         from tools.build_litematica_native import package
-        name, expected = package()
-        if (payload / name).read_bytes() != expected:
+        mod_name, expected = package()
+        if (payload / mod_name).read_bytes() != expected:
             raise ValueError("Prebuilt guide source does not match this release")
         binary = payload / "horizon-client.exe"
         if digest(binary) == digest(base / "game/Herspers-Minecraft/bin/horizon-client.exe"):
@@ -42,7 +42,7 @@ def main():
         dest = folder / "litematica"
         dest.mkdir()
         shutil.copy2(binary, dest)
-        shutil.copy2(payload / name, dest)
+        shutil.copy2(payload / mod_name, dest)
         shutil.copy2(ROOT / "native/litematica/README.md", output / "LITEMATICA.txt")
         shutil.copy2(ROOT / "docs/LITEMATICA-RC1.md", output / "START-HERE.txt")
     report = smoke(folder / "Herps Launcher.exe", output.parent)
