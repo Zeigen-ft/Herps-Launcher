@@ -47,6 +47,10 @@ def main():
         from tools.build_litematica import build as build_viewer
         build_viewer(dest)
         shutil.copy2(ROOT / "docs/HERPS-3.md", output / "START-HERE.txt")
+    felled = ROOT / "felled"
+    if felled.is_dir():
+        Installation.inspect(felled)
+        shutil.copytree(felled, folder / "felled/Herspers-Minecraft")
     server = ROOT / "optimized"
     if server.is_dir():
         if not (server / "OPTIMIZED-SERVER.txt").is_file():

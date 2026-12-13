@@ -1,5 +1,6 @@
 """Desktop-only actions for the launcher."""
 import os
+import sys
 import subprocess
 from pathlib import Path
 
@@ -10,6 +11,8 @@ def felled_path():
     if not os.getenv("LOCALAPPDATA"):
         raise ValueError("Felled requires the Windows local application data folder")
     folder = Path(os.environ["LOCALAPPDATA"]) / "Programs/Herps Felled/Herps Launcher/game/Herspers-Minecraft"
+    if not folder.is_dir() and getattr(sys, "frozen", False):
+        folder = Path(sys.executable).parent / "felled/Herspers-Minecraft"
     if not folder.is_dir():
         raise ValueError(f"Felled was not found at {folder}. Use Find installation to choose it.")
     return folder

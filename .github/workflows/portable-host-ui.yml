@@ -40,6 +40,23 @@ jobs:
           gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/16672559019/zip" > guide.zip
           if ($LASTEXITCODE -ne 0 -or (Get-FileHash guide.zip).Hash -ne '3090c24ba8519d0789a1fabbc5a30b63716dd003cbf3d6eac7c9c20b3a7d09d7') { throw 'Guide archive verification failed' }
           python -m zipfile -e guide.zip guide
+      - name: Stage the original Felled Fix3 runtime
+        if: github.ref == 'refs/heads/feature/herps-v3'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/15100008751/zip" > felled.zip
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash felled.zip).Hash -ne '284479e0079f0c57a1887cb319fbbfc9891e420f95ca4a2c4f205eb27c3326d0') { throw 'Felled archive verification failed' }
+          python -m zipfile -e felled.zip fix3
+          $setup = (Resolve-Path 'fix3/Herps-Felled-26.3-Fix3-Windows-x64-Setup.exe').Path
+          if ((Get-FileHash $setup).Hash -ne 'cf0cf5fe54a3c4bb4943fe5b12e8bd573fe6b75a5e5c17bbe8d37e8813ebcd3a') { throw 'Wrong Fix3 installer' }
+          $temp = Join-Path $env:RUNNER_TEMP 'fix3'
+          $process = Start-Process $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$temp`"" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw 'Felled extraction failed' }
+          Copy-Item -LiteralPath "$temp/Herps Launcher/game/Herspers-Minecraft" -Destination felled -Recurse
+          $process = Start-Process "$temp/unins000.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw 'Felled cleanup failed' }
       - name: Verify standalone performance server
         if: github.ref == 'refs/heads/feature/herps-v3'
         shell: pwsh

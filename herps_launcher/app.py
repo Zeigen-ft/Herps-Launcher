@@ -215,7 +215,8 @@ class Window(QMainWindow):
         self.hero.setObjectName("hero")
         box.addWidget(self.hero)
         row = QHBoxLayout()
-        row.addWidget(QLabel("PROFILE"))
+        self.profile_label = QLabel("PROFILE")
+        row.addWidget(self.profile_label)
         self.profile = QComboBox()
         self.profile.addItems(self.launcher.config["profiles"])
         self.profile.setCurrentText(self.launcher.config["profile"])
@@ -229,6 +230,7 @@ class Window(QMainWindow):
             self.schematic_toggle = QCheckBox("Litematica · Press M in game")
             self.schematic_toggle.clicked.connect(self.toggle_schematic)
             row = QHBoxLayout()
+            self.schematic_row = row
             row.addWidget(self.schematic_toggle)
             self.button(row, "Import .litematic…", self.import_schematic)
             self.button(row, "Open schematics", lambda: self.open_path(self.launcher.game / "schematics"))
@@ -264,8 +266,8 @@ class Window(QMainWindow):
         self.run_tabs.addTab(self.live_log, "Live Game Log")
         box.addWidget(self.run_tabs, 1)
         row = QHBoxLayout()
-        self.button(row, "Open selected run log", self.open_run)
-        self.button(row, "Open launcher logs folder", lambda: self.open_path(self.launcher.state / "logs"))
+        self.button(row, "Open selected log", self.open_run)
+        self.button(row, "Open logs folder", lambda: self.open_path(self.launcher.state / "logs"))
         box.addLayout(row)
 
     def open_run(self):
@@ -346,15 +348,17 @@ class Window(QMainWindow):
         row = QHBoxLayout()
         self.native_status = QLabel()
         self.native_status.setObjectName("good")
+        self.mod_status_row = row
         row.addWidget(self.native_status, 1)
         self.rust_status = QLabel("Rust toolchain · not checked")
         self.rust_status.setObjectName("chip")
         row.addWidget(self.rust_status, 1)
         self.button(row, "Check Rust", self.check_rust)
         box.addLayout(row)
-        panes = QHBoxLayout()
+        panes = self.mod_panes = QHBoxLayout()
         left = QVBoxLayout()
         self.mod_list = QListWidget()
+        self.mod_list.setMinimumHeight(140)
         self.mod_list.currentRowChanged.connect(self.mod_details)
         left.addWidget(self.mod_list, 1)
         row = QHBoxLayout()
@@ -368,6 +372,7 @@ class Window(QMainWindow):
         left.addLayout(row)
         panes.addLayout(left, 1)
         self.review = QTabWidget()
+        self.review.setMinimumHeight(210)
         self.mod_detail = QTextEdit()
         self.source_review = QTextEdit()
         self.build_log = QTextEdit()
@@ -414,8 +419,8 @@ class Window(QMainWindow):
             self.source_review.setPlainText("\n\n".join(text))
             if m.native:
                 hooks = files[f"mixins/{m.id}/horizon-mixin.toml"]
-                self.mod_detail.append("Hooks and modules")
-                self.mod_detail.insertPlainText(hooks[:65536].decode("utf-8", "replace"))
+                self.mod_detail.setPlainText(self.mod_detail.toPlainText() + "\n\nHooks and modules\n" +
+                                             hooks[:65536].decode("utf-8", "replace"))
         except Exception as error:
             self.source_review.setPlainText(str(error))
 
@@ -584,7 +589,9 @@ class Window(QMainWindow):
 
     def host(self):
         self.require_idle()
-        installation = self.launcher.installation()
+        self.start_work(lambda _: self.launcher.installation(), self.open_host_console)
+
+    def open_host_console(self, installation):
         if platform.system() == "Windows":
             # Launch the existing tested host entrypoint with its interactive EULA prompt.
             subprocess.Popen([str(installation.root / "Herspers-Minecraft.exe"), "--host-tailscale"],
@@ -695,6 +702,12 @@ class Window(QMainWindow):
             self.reflow_settings()
 
     def reflow_settings(self):
+        narrow = self.size().width() < 870
+        self.profile_label.setVisible(not narrow)
+        self.mod_status_row.setDirection(QHBoxLayout.Direction.TopToBottom if narrow else QHBoxLayout.Direction.LeftToRight)
+        if hasattr(self, "schematic_row"):
+            self.schematic_row.setDirection(QHBoxLayout.Direction.TopToBottom if narrow else QHBoxLayout.Direction.LeftToRight)
+        self.mod_panes.setDirection(QHBoxLayout.Direction.TopToBottom if self.size().width() < 1080 else QHBoxLayout.Direction.LeftToRight)
         cell = max(b.sizeHint().width() for b in self.settings_buttons) + 12
         columns = max(1, min(3, (self.size().width() - 285) // cell))
         if columns != getattr(self, "_columns", None):

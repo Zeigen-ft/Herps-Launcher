@@ -41,6 +41,40 @@ class LauncherTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.launcher = Launcher(self.root / "support")
 
+    def test_felled_preset_prefers_existing_game_then_bundled_fix3(self):
+        from herps_launcher import desktop
+        bundled = self.root / "felled/Herspers-Minecraft"
+        local = self.root / "Programs/Herps Felled/Herps Launcher/game/Herspers-Minecraft"
+        bundled.mkdir(parents=True)
+        with patch.dict(os.environ, LOCALAPPDATA=str(self.root)), \
+             patch.object(desktop.sys, "frozen", True, create=True), \
+             patch.object(desktop.sys, "executable", str(self.root / "Herps Launcher.exe")):
+            self.assertEqual(desktop.felled_path(), bundled)
+            local.mkdir(parents=True)
+            self.assertEqual(desktop.felled_path(), local)
+
+    def test_switch_records_previous_source_and_keeps_server(self):
+        old = {"world": "unchanged", "port": 25565}
+        self.launcher.config.update(installation="original", native_source="src", performance_server=old)
+        self.launcher.switch_installation(Installation(self.root, self.root, self.root, {}), "new-src")
+        self.launcher.switch_installation(Installation(self.root, self.root, self.root, {}), "edited-src")
+        saved = Launcher(self.launcher.support).config
+        self.assertEqual(saved["previous_installation"], "original")
+        self.assertEqual(saved["previous_source"], "src")
+        self.assertEqual(saved["native_source"], "edited-src")
+        self.assertEqual(saved["performance_server"], old)
+
+    def test_clone_does_not_copy_worlds_or_replace_removed_profile(self):
+        self.launcher.save_graphics(1280, 720, 16, "auto")
+        (self.launcher.game / "saves").mkdir()
+        self.launcher.clone_settings("clone")
+        self.assertEqual(pairs(self.launcher.game / "options.txt")["renderDistance"], "16")
+        self.assertFalse((self.launcher.game / "saves").exists())
+        self.launcher.config["profile"] = "default"
+        self.launcher.config["profiles"].remove("clone")
+        with self.assertRaises(FileExistsError):
+            self.launcher.clone_settings("clone")
+
     def test_private_name_survives_restart_and_both_join_paths(self):
         installation = self.fixture_install()
         self.launcher.save_player_name("CJ_Corto")

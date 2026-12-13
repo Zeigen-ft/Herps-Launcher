@@ -565,6 +565,9 @@ class Launcher:
         self.save()
 
     def command(self, server="", name="", clean=False):
+        return self._command(self.installation(), server, name, clean)
+
+    def _command(self, installation, server, name, clean):
         from .modpacks.chainmail import protect_launch
         protect_launch(self)
         from .modpacks.flint import protect_launch as protect_flint
@@ -575,7 +578,6 @@ class Launcher:
         protect_woodcutting(self)
         from .modpacks.bandage import protect_launch as protect_bandage
         protect_bandage(self)
-        installation = self.installation()
         executable = installation.binary("horizon-client") if clean else self.native_binary() or installation.binary("horizon-client")
         args = [str(executable), "--resources", str(self.support / "resources" / GAME), "--game-dir", str(self.game), "--home", str(self.support)]
         if server:
@@ -599,7 +601,7 @@ class Launcher:
                 raise ValueError("Game resource validation failed. Use the installation's Setup.cmd / prepare.command with JDK 25 and your own matching game files. See resources-check.log")
             if server and not tailscale()["connected"]:
                 raise ValueError("Connect Tailscale before joining a private server")
-            args = self.command(server, name, clean)
+            args = self._command(installation, server, name, clean)
             env = os.environ.copy()
             # A menu join uses the saved name; the integrated world's owner keeps its own identity.
             env.pop("HERPS_PRIVATE_PLAYER_NAME", None)
