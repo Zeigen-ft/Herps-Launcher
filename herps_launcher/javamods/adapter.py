@@ -18,7 +18,8 @@ import uuid
 import zipfile
 
 from ..core import GAME, REVISION, Launcher, archive, digest, json_write, safe_name
-from .metadata import JarMetadata, assess_dependencies, inspect_jar
+from .metadata import JarMetadata, inspect_jar
+from .graph import resolve
 from .models import CheckResult, Diagnostic, SchemaError, parse_coverage, parse_inventory
 
 UNSUPPORTED = "Unsupported"
@@ -154,6 +155,7 @@ class PortPackAdapter:
         self.launcher = launcher
         self.executable = executable
         self.timeout = timeout
+        self.cancel = None
 
     def _new(self, operation: str) -> AnalysisReport:
         game = self.launcher.game.absolute()
@@ -201,6 +203,7 @@ class PortPackAdapter:
                          "with --port-pack, port_pack_binary, HERPS_PORT_PACK, CARGO_TARGET_DIR, or PATH")
 
     def _run(self, report: AnalysisReport, *args: str | Path) -> None:
+        self._check_cancel()
         binary = self._binary(report)
         argv = (str(binary), *map(str, args))
         try:
@@ -228,7 +231,12 @@ class PortPackAdapter:
         report.raw_evidence[label]["json"] = deepcopy(value)
         return value
 
+    def _check_cancel(self):
+        if self.cancel and self.cancel.is_set():
+            raise InterruptedError("Analysis cancelled")
+
     def _copy(self, source: Path, destination: Path) -> Path:
+        self._check_cancel()
         _plain(source)
         if not source.is_file() or source.stat().st_size > MAX_BYTES:
             raise ValueError(f"Not a regular bounded input file: {source}")
@@ -311,37 +319,29 @@ class PortPackAdapter:
                 raise ValueError("Dependency folder exceeds bounded import limits")
             copied = self._copy(path, report.workspace / "dependencies" / f"{len(found)}-{safe_name(path.name)}")
             meta = inspect_jar(copied)
+            if not meta.mod_id:
+                raise ValueError(f"{path.name}: {meta.diagnostics[0].message}")
+            if digest(path) != meta.sha256 or digest(copied) != meta.sha256:
+                raise ValueError(f"Dependency changed while importing {path.name}")
             meta.raw["source_path"] = str(copied)
             meta.raw["original_filename"] = path.name
             if meta.mod_id in found:
                 raise ValueError(f"Ambiguous duplicate dependency ID: {meta.mod_id}")
             found[meta.mod_id] = meta
         report.raw_evidence["dependency_files"] = {key: {"version": m.version, "sha256": m.sha256,
+            "loader": m.loader, "rules": m.rules, "side": m.side, "features": m.features,
+            "nested": [asdict(child) for child in m.nested],
             "metadata": m.raw, "diagnostics": [asdict(d) for d in m.diagnostics]} for key, m in found.items()}
         return found
 
     def _dependency_diagnostics(self, root: JarMetadata, available: dict[str, JarMetadata]) -> list[Diagnostic]:
-        diagnostics: list[Diagnostic] = []
-        visited: set[str] = set()
-
-        def visit(meta: JarMetadata, chain: tuple[str, ...]):
-            if meta.mod_id in chain:
-                diagnostics.append(Diagnostic("insufficient_evidence", f"Dependency cycle requires review: {' -> '.join((*chain, meta.mod_id))}"))
-                return
-            if meta.mod_id in visited:
-                return
-            visited.add(meta.mod_id)
-            prefix = f"Dependency {meta.mod_id}: " if chain else ""
-            diagnostics.extend(Diagnostic(d.code, prefix + d.message) for d in assess_dependencies(meta, available, minecraft=GAME))
-            if chain:
-                diagnostics.extend(Diagnostic(d.code, prefix + d.message) for d in meta.diagnostics)
-                if meta.class_count:
-                    diagnostics.append(Diagnostic("unsupported_feature", prefix + "Java code is required; a data-only port cannot satisfy it"))
-            for dependency in meta.required_dependencies:
-                if dependency in available and dependency != "minecraft":
-                    visit(available[dependency], (*chain, meta.mod_id))
-        visit(root, ())
-        return diagnostics
+        diagnostics = []
+        root.raw["source_graph"] = {}
+        for side in ("client", "server"):
+            groups, findings = resolve(root, available, side)
+            root.raw["source_graph"][side] = groups
+            diagnostics.extend(findings)
+        return _unique(diagnostics)
 
     def _mod(self, jar: Path, key: str, available: dict[str, JarMetadata], report: AnalysisReport,
              acknowledge_restricted: bool, inventory=None) -> ModAnalysis:
@@ -352,6 +352,10 @@ class PortPackAdapter:
         mod.raw_evidence["snapshot_path"] = str(jar)
         mod.diagnostics.extend(meta.diagnostics)
         mod.diagnostics.extend(self._dependency_diagnostics(meta, available))
+        if meta.side == "server" and not meta.plugin:
+            mod.diagnostics.append(Diagnostic("wrong_side", "Server-only source cannot be installed as local client data"))
+        if meta.loader in ("bukkit", "paper"):
+            return mod
         if not KEY.fullmatch(key) or not KEY.fullmatch(meta.mod_id):
             mod.diagnostics.append(Diagnostic("insufficient_evidence", "Unsafe or missing mod identity; backend invocation refused"))
             return mod
@@ -649,6 +653,7 @@ class PortPackAdapter:
                         or (check.mod_id, check.version, check.loader) != (meta.get("mod_id"), meta.get("version"), meta.get("loader"))
                         or bool(_carry_gaps(row.get("raw_evidence", {}).get("carry")))
                         or source_error is not None or row["id"] not in current
+                        or current[row["id"]].side == "server"
                         or bool(current[row["id"]].diagnostics)
                         or bool(self._dependency_diagnostics(current[row["id"]], available)))
                 except (ValueError, KeyError, TypeError, AttributeError):

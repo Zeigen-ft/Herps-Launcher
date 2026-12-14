@@ -106,6 +106,82 @@ class JavaModsHarness(unittest.TestCase):
 
 @unittest.skipIf(QApplication is None, "Install pinned launcher requirements for Qt integration")
 class JavaModsPageTests(JavaModsHarness):
+    def test_runtime_requires_verified_files_and_review(self):
+        from test_javamods_studio import write
+        folder = self.root / "converted"
+        folder.mkdir()
+        target = write(folder / "lake.hmod", {
+            "horizon-mod.toml": 'id="lake"\nversion="1"\nname="Lake"\napi="0.2"\nside="client"',
+            "mod.wasm": b"\0asm"})
+        mapping = self.root / "review.json"
+        mapping.write_text('{"lake":{}}')
+        self.page.tabs.setCurrentIndex(2)
+        self.assertFalse(self.page.install_button.isEnabled())
+        with patch("PySide6.QtWidgets.QFileDialog.getOpenFileName", return_value=(str(mapping), "")), \
+                patch("PySide6.QtWidgets.QFileDialog.getExistingDirectory", side_effect=[str(folder), str(folder), ""]), \
+                patch.object(self.launcher, "installation"):
+            self.click(self.page.map_button)
+            self.wait_idle()
+            self.assertFalse(self.page.install_button.isEnabled())
+            self.click(self.page.verify_button)
+            self.wait_idle()
+            self.assertIn("files_match", self.page.details.toPlainText())
+            with patch.object(QMessageBox, "question", return_value=QMessageBox.Cancel):
+                self.click(self.page.install_button)
+            self.assertEqual(self.launcher.config["profiles"], ["default"])
+            target.write_bytes(target.read_bytes() + b"drift")
+            self.click(self.page.install_button)
+            self.wait_idle()
+            self.assertFalse(self.page.install_button.isEnabled())
+            self.assertIn("differs", self.page.details.toPlainText())
+            self.assertEqual(self.launcher.config["profiles"], ["default"])
+
+    def test_studio_drop_and_responsive_layouts(self):
+        from PySide6.QtCore import QMimeData, QPoint, QUrl
+        from PySide6.QtGui import QDragEnterEvent, QDropEvent
+        from PySide6.QtWidgets import QScrollArea
+        from test_javamods_studio import PAPER, write
+        jar = write(self.root / "lake.jar", {"paper-plugin.yml": PAPER})
+        mime = QMimeData()
+        mime.setUrls([QUrl.fromLocalFile(str(jar))])
+        args = (QPoint(4, 4), Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier)
+        enter = QDragEnterEvent(*args)
+        self.page.dragEnterEvent(enter)
+        self.assertTrue(enter.isAccepted())
+        self.page.dropEvent(QDropEvent(*args))
+        self.wait_idle()
+        self.assertFalse(self.page.port_button.isEnabled())
+        self.assertEqual(self.analyze()["commands"], [])
+        self.assertIn("clock", self.page.details.toPlainText())
+        for platform, style in (("Windows", "Windows"), ("Darwin", "Fusion")):
+            with patch("platform.system", return_value=platform):
+                previous = self.app.style().objectName()
+                self.app.setStyle(style)
+                self.window.close()
+                self.window.deleteLater()
+                self.window = Window(self.launcher)
+                self.window.show()
+                self.page = self.window.java_mods
+                self.window.navigate(2)
+                self.app.processEvents()
+                self.wait_idle()
+                self.assertEqual("Dual Host" in self.window.windowTitle(), platform == "Windows")
+                try:
+                    for w, h in ((800, 600), (1440, 900)):
+                        self.window.resize(w, h)
+                        for tab in (2, 1, 0):
+                            self.page.tabs.setCurrentIndex(tab)
+                            self.app.processEvents()
+                            area = self.page.layout().itemAt(0).widget()
+                            self.assertIsInstance(area, QScrollArea)
+                            self.assertEqual(area.horizontalScrollBar().maximum(), 0)
+                            self.assertEqual(self.page.splitter.orientation(), Qt.Vertical if w == 800 else Qt.Horizontal)
+                        if os.environ.get("STUDIO_CAPTURES"):
+                            output = Path(os.environ["STUDIO_CAPTURES"]) / f"{platform}-{w}.png"
+                            self.assertTrue(self.window.grab().save(str(output)))
+                finally:
+                    self.app.setStyle(previous or "Fusion")
+
     def test_java_mods_registration_preserves_all_existing_pages(self):
         self.assertEqual([button.text() for button in self.window.nav],
                          ["Home", "Mods", "Java Mods", "Modpacks", "Shaders", "Multiplayer", "Settings"])

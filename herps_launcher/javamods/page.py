@@ -7,7 +7,9 @@ from pathlib import Path
 import tempfile
 from threading import Event, Lock
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QTimer, Qt
+from . import targets
+from ..core import json_write
 from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QLineEdit,
     QListWidget, QMessageBox, QProgressBar, QPushButton, QSplitter, QTabWidget,
     QTextEdit, QVBoxLayout, QWidget)
@@ -27,6 +29,9 @@ class JavaModsPage(QWidget):
 
     def __init__(self, window):
         super().__init__()
+        self.setAcceptDrops(True)
+        self.target_lock = self.staged = None
+        self.target_text = "Runtime dependencies · choose an existing lock or build one from reviewed exact versions."
         self.window = window
         self.launcher = window.launcher
         self.library = None
@@ -49,14 +54,14 @@ class JavaModsPage(QWidget):
         box = QVBoxLayout(content)
         outer.addWidget(window.scroll_area(content))
         box.setSpacing(12)
-        heading = QLabel("Java Mods")
+        heading = QLabel("Porting Studio")
         heading.setObjectName("heading")
         title = QHBoxLayout()
         title.addWidget(heading, 1)
         self.schematic_button = self._button(title, "Install Litematica…", self.open_schematic)
         box.addLayout(title)
-        description = QLabel("Inspect Fabric, Forge and NeoForge JARs without executing mod code. "
-            "Only supported data content can be carried over; Java gameplay code, mixins and a Java bridge are unavailable.")
+        description = QLabel("Drop a Fabric, Forge, NeoForge, Bukkit or Paper JAR here. "
+            "Java code never runs. Plugins are analysis only. Runtime checks use converted .hmod files.")
         description.setObjectName("muted")
         description.setWordWrap(True)
         box.addWidget(description)
@@ -69,7 +74,7 @@ class JavaModsPage(QWidget):
         self.binary_button = self._button(backend, "Select backend…", self.choose_binary)
         box.addLayout(backend)
 
-        splitter = QSplitter()
+        splitter = self.splitter = QSplitter()
         splitter.setMinimumHeight(260)
         self.tabs = QTabWidget()
         imported = QWidget()
@@ -86,7 +91,7 @@ class JavaModsPage(QWidget):
         self.resolve_button = self._button(row, "Resolve dependencies…", self.resolve_dependencies)
         imported_box.addLayout(row)
         self.port_button = self._button(imported_box, "Port to Herspers · data only", self.port_mod)
-        self.tabs.addTab(imported, "Imported Java mods")
+        self.tabs.addTab(imported, "Sources")
 
         ported = QWidget()
         ported_box = QVBoxLayout(ported)
@@ -99,11 +104,24 @@ class JavaModsPage(QWidget):
         ported_box.addLayout(row)
         self.open_folder_button = self._button(ported_box, "Open mod directory", self.open_port_folder)
         self.port_details_button = self._button(ported_box, "View compatibility details", self.show_port_details)
-        self.tabs.addTab(ported, "Local data ports")
+        self.tabs.addTab(ported, "Data ports")
+        runtime = QWidget()
+        layout = QVBoxLayout(runtime)
+        note = QLabel("1. Review exact target dependencies.\n2. Check staged files against the lock.\n3. Review partial behavior before install.")
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        self.lock_button = self._button(layout, "Open reviewed lock…", self.open_lock)
+        self.map_button = self._button(layout, "Build from mapping…", lambda: self.open_lock(True))
+        self.save_lock_button = self._button(layout, "Save lock…", self.save_lock)
+        self.verify_button = self._button(layout, "Verify staged files…", self.verify_targets)
+        self.install_button = self._button(layout, "Install in new test profile…", self.install_targets)
+        self.tabs.addTab(runtime, "Runtime")
         self.tabs.currentChanged.connect(lambda _: self.show_selected_details())
         splitter.addWidget(self.tabs)
         self.details = QTextEdit()
         self.details.setReadOnly(True)
+        self.details.setAcceptDrops(False)
+        self.binary_path.setAcceptDrops(False)
         self.details.setPlaceholderText("Import a Java mod to inspect its metadata and compatibility evidence.")
         splitter.addWidget(self.details)
         splitter.setStretchFactor(0, 2)
@@ -114,6 +132,8 @@ class JavaModsPage(QWidget):
         self.export_json_button = self._button(row, "Export JSON…", lambda: self.export_report("json"))
         self.export_text_button = self._button(row, "Export text…", lambda: self.export_report("text"))
         self.errors_button = self._button(row, "View errors", self.view_errors)
+        box.addLayout(row)
+        row = QHBoxLayout()
         self.build_button = self._button(row, "Build Mod · Not available yet", lambda: None)
         self.test_button = self._button(row, "Test Mod · Not available yet", lambda: None)
         for button in (self.build_button, self.test_button):
@@ -147,7 +167,7 @@ class JavaModsPage(QWidget):
     @property
     def current_report(self):
         entry = self._selected(False) if self.tabs.currentIndex() == 0 else self._selected(True)
-        if entry is None:
+        if entry is None or self.tabs.currentIndex() == 2:
             return None
         return (self.reports.get(entry.token) if self.tabs.currentIndex() == 0
                 else self.port_reports.get(entry.id))
@@ -158,6 +178,7 @@ class JavaModsPage(QWidget):
     def refresh_profile(self):
         profile = self.launcher.config["profile"]
         if profile != self._profile:
+            self.staged = None
             self._profile = profile
             self.library = JavaModLibrary(self.launcher)
             self.import_entries, self.port_entries = [], []
@@ -182,6 +203,14 @@ class JavaModsPage(QWidget):
             button.setEnabled(not busy and selected)
         for button in (self.enable_button, self.remove_button, self.open_folder_button, self.port_details_button):
             button.setEnabled(not busy and ported)
+        if selected and self._selected().loader in ("bukkit", "paper"):
+            self.port_button.setEnabled(False)
+        self.lock_button.setEnabled(not busy)
+        self.map_button.setEnabled(not busy)
+        self.save_lock_button.setEnabled(not busy and bool(self.target_lock))
+        self.verify_button.setEnabled(not busy and bool(self.target_lock))
+        self.install_button.setEnabled(not busy and bool(self.staged))
+        self.tabs.tabBar().setEnabled(not busy)
         self.import_list.setEnabled(not busy)
         self.port_list.setEnabled(not busy)
         exportable = bool(self._report_file())
@@ -210,6 +239,8 @@ class JavaModsPage(QWidget):
         return entry
 
     def _report_file(self):
+        if self.tabs.currentIndex() == 2:
+            return None
         entry = self._selected(self.tabs.currentIndex() == 1)
         return getattr(entry, "report_file", None) if entry else None
 
@@ -281,7 +312,7 @@ class JavaModsPage(QWidget):
             self.progress.setRange(0, 1)
             self.progress.setValue(0)
             self._last_error = message
-            self.status.setText("Operation failed. No successful result is claimed.")
+            self.status.setText("Operation failed. " + _short(message, 350))
             self.details.append("\nOperation error:\n" + _short(message))
 
         def progress(message):
@@ -344,10 +375,92 @@ class JavaModsPage(QWidget):
 
         self._run("schematic", "Reading schematic layers…", lambda progress: addon.load_schematic(Path(path)), opened)
 
-    def import_mod(self):
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.splitter.setOrientation(Qt.Vertical if self.width() < 740 else Qt.Horizontal)
+        self.splitter.setMinimumHeight(520 if self.width() < 740 else 290)
+
+    def dragEnterEvent(self, event):
+        urls = event.mimeData().urls()
+        if (not self.window.busy() and len(urls) == 1 and urls[0].isLocalFile()
+                and urls[0].toLocalFile().lower().endswith(".jar")):
+            event.acceptProposedAction()
+
+    def dropEvent(self, event):
+        event.ignore()
+        self.dragEnterEvent(event)
+        if event.isAccepted():
+            path = event.mimeData().urls()[0].toLocalFile()
+            self.window.guard(lambda: self.import_mod(path))
+
+    def open_lock(self, build=False):
+        self.target_lock = self.staged = None
+        self.target_text = "Awaiting a reviewed target lock."
+        self.show_selected_details()
+        path, _ = QFileDialog.getOpenFileName(self, "Exact target map" if build else "Reviewed target lock",
+                                              filter="JSON (*.json)")
+        if not path:
+            return
+        folder = QFileDialog.getExistingDirectory(self, "Reference .hmod set across both sides") if build else None
+        if build and not folder:
+            return
+
+        def done(lock):
+            self.target_lock = lock
+            self.target_text = "Runtime dependencies · review versions, sides and SHA-256\n" + json.dumps(lock, indent=2)
+            self.show_selected_details()
+            self.status.setText("Review target pins before verifying staged files. Source requirements are separate.")
+
+        self._run("lock", "Reading target pins…",
+                  lambda _: targets.read_review(Path(path), Path(folder) if folder else None), done)
+
+    def save_lock(self):
+        path, _ = QFileDialog.getSaveFileName(self, "Save target pins", "reviewed.lock.json", "JSON (*.json)")
+        if path:
+            json_write(Path(path), self.target_lock)
+
+    def verify_targets(self):
+        self.staged = None
+        self.target_text = "Awaiting verification\n" + json.dumps(self.target_lock, indent=2)
+        self.show_selected_details()
+        client = QFileDialog.getExistingDirectory(self, "Staged client .hmod files")
+        if not client:
+            return
+        server = QFileDialog.getExistingDirectory(self, "Staged server .hmod files (cancel for client-only locks)")
+        paths = (Path(client), Path(server) if server else None)
+        lock = self.target_lock
+
+        def done(result):
+            self.staged = paths
+            self.target_text = ("Offline check · gameplay unverified\n" + json.dumps(result[0], indent=2)
+                                + "\nReviewed runtime pins\n" + json.dumps(lock, indent=2))
+            self.show_selected_details()
+            self.status.setText("Staged files match. Review partial behavior before installing.")
+
+        self._run("verify", "Checking staged packages and engine…",
+                  lambda _: targets.verify_targets(self.launcher, lock, *paths), done)
+
+    def install_targets(self):
+        if not self.staged or QMessageBox.question(self, "Review partial conversion",
+                "Have you reviewed the target mapping, package hashes and unsupported features? "
+                "Gameplay is unverified. Install disabled client packages in a new test profile?",
+                QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Cancel) != QMessageBox.Yes:
+            return
+        paths, self.staged = self.staged, None
+        lock = self.target_lock
+
+        def done(name):
+            self.window.profile.addItem(name)
+            self.status.setText(f"Created {name} with disabled packages. The active profile is unchanged.")
+
+        self._run("install", "Rechecking approved files…",
+                  lambda _: targets.install_test_profile(self.launcher, lock, *paths, reviewed=True), done)
+
+    def import_mod(self, path=None):
         self.window.require_idle()
         self.refresh_profile()
-        path, _ = QFileDialog.getOpenFileName(self, "Import Fabric, Forge or NeoForge mod", filter="Java mod archives (*.jar)")
+        if path is None:
+            path, _ = QFileDialog.getOpenFileName(self, "Import mod or plugin", filter="Java archives (*.jar)")
         if not path:
             return
         library = self.library
@@ -389,6 +502,7 @@ class JavaModsPage(QWidget):
 
         def work(progress):
             progress("Analyzing metadata and data-tier evidence. The tool call cannot be interrupted; Discard waits for it to finish.")
+            adapter.cancel = self._cancel
             report = adapter.check(entry.path, dependencies=folder, acknowledge_restricted=acknowledge)
             with self._cancel_lock:
                 if self._cancel.is_set():
@@ -429,6 +543,8 @@ class JavaModsPage(QWidget):
 
     def port_mod(self):
         entry = self._require_selected()
+        if entry.loader in ("paper", "bukkit"):
+            raise ValueError("Plugins are analysis only")
         acknowledge = self._acknowledge(entry)
         licence = entry.metadata.license.lower()
         if any(part in licence for part in ("-nd", "-nc", "no derivatives", "noncommercial", "non-commercial", "all rights reserved", "all-rights-reserved")) and not acknowledge:
@@ -517,8 +633,11 @@ class JavaModsPage(QWidget):
     def show_selected_details(self):
         if self.tabs.currentIndex() == 0:
             self.show_import_details()
-        else:
+        elif self.tabs.currentIndex() == 1:
             self.show_port_details()
+        else:
+            self.details.setPlainText(self.target_text)
+            self.busy_changed()
 
     def _load_selected_report(self, entry, ported):
         cache, key = (self.port_reports, entry.id) if ported else (self.reports, entry.token)
@@ -536,7 +655,7 @@ class JavaModsPage(QWidget):
         entry = self._selected()
         if entry is None:
             if self.tabs.currentIndex() == 0:
-                self.details.setPlainText("Import a Fabric, Forge or NeoForge .jar. Inspection never executes imported mod code.")
+                self.details.setPlainText("Choose or drop a mod or plugin .jar. Inspection never executes imported mod code.")
             self.busy_changed()
             return
         if self.tabs.currentIndex() != 0:
@@ -549,6 +668,28 @@ class JavaModsPage(QWidget):
                  "Mixins: " + ", ".join(meta.get("mixins", [])),
                  "Access wideners / transformers: " + ", ".join(meta.get("access_changes", [])),
                  f"Class files: {meta.get('class_count', 0)}", ""]
+        lines.insert(2, "Source side: " + meta.get("side", "both"))
+        if meta.get("plugin"):
+            plugin = meta["plugin"]
+            lines = lines[:3] + ["Analysis only · no plugin adapter", "",
+                                 f"API version: {plugin['api-version'] or 'unspecified'}",
+                                 f"Load: {plugin['load'] or 'default'}", f"Main: {plugin['main']}"]
+            for field in ("bootstrapper", "loader", "commands", "permissions"):
+                if plugin[field]:
+                    lines.append(f"{field.title()}: " + json.dumps(plugin[field], ensure_ascii=False))
+            lines.append("")
+        lines.append("Source dependencies")
+        for rule in meta.get("rules", []):
+            lines.append(f"  {rule['id']} {rule['version']} · {rule['kind']} · {rule['side']} "
+                         f"{rule.get('phase', '')} {rule.get('order', '')}")
+        if meta.get("raw", {}).get("entrypoints"):
+            lines.append("Unsupported entrypoints: " + json.dumps(meta["raw"]["entrypoints"]))
+        for nested in meta.get("nested", []):
+            lines.append(f"Nested: {nested['mod_id']} {nested['version']} · SHA-256 {nested['sha256']}")
+        lines.append("Unsupported features · passive indicators only")
+        for label, values in meta.get("features", {}).items():
+            if values:
+                lines.append(f"  {label}: " + _short(", ".join(values), 1500))
         if entry.mod_id == "litematica" and entry.loader == "fabric":
             lines.extend(["Install the separate Herps Litematica add-on to view .litematic layers and block counts.",
                           "The viewer runs independently of the Fabric mod and MaLiLib.", ""])
@@ -594,6 +735,12 @@ class JavaModsPage(QWidget):
                 lines += ["", f"Mod: {row.get('id', 'Unknown')} · adapter status: {shown_status}"]
                 if mod_status != shown_status:
                     lines.append("insufficient_evidence: This saved per-mod status is not a validated compatibility or test result.")
+                graph = row.get("raw_evidence", {}).get("metadata", {}).get("source_graph", {})
+                for side, groups in graph.items():
+                    lines.append(f"Source graph · {side}")
+                    for group, findings in groups.items():
+                        if findings:
+                            lines.append(f"  {group}: " + " / ".join(findings))
                 check = row.get("raw_evidence", {}).get("check", {})
                 if isinstance(check, dict) and check:
                     lines += [f"Original backend verdict: {check.get('verdict', 'Not recorded')} (static backend evidence; not a compatibility/test receipt)",

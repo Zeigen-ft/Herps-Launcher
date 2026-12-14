@@ -213,7 +213,7 @@ class JavaModLibrary:
         source = Path(path).expanduser().absolute()
         _plain(source)
         if source.suffix.lower() != ".jar" or not source.is_file() or source.stat().st_size > MAX_BYTES:
-            raise ValueError("Choose a regular bounded Java .jar file")
+            raise ValueError("Choose a regular Java .jar file up to 512 MiB")
         with self._mutation():
             token = uuid.uuid4().hex
             stage = self.root / "staging" / token
@@ -225,7 +225,7 @@ class JavaModLibrary:
                 if metadata.sha256 != before or digest(source) != before:
                     raise ValueError("Source JAR changed while importing")
                 if not metadata.mod_id or not metadata.loader:
-                    raise ValueError("JAR needs readable Fabric, Forge, or NeoForge metadata")
+                    raise ValueError(metadata.diagnostics[0].message if metadata.diagnostics else "Unreadable JAR")
                 json_write(stage / "import.json", {"schema": 1, "token": token, "sha256": before,
                     "original_name": source.name, "metadata": metadata.raw,
                     "report_file": None, "dependencies": None})

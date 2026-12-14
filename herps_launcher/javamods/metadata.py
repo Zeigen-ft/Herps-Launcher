@@ -7,6 +7,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import json
+import hashlib
+import io
+import zlib
 from pathlib import Path
 import re
 import struct
@@ -32,6 +35,11 @@ class JarMetadata:
     diagnostics: list[Diagnostic] = field(default_factory=list)
     raw: dict = field(default_factory=dict)
     sha256: str = ""
+    side: str = "both"
+    rules: list[dict] = field(default_factory=list)
+    plugin: dict = field(default_factory=dict)
+    nested: list[JarMetadata] = field(default_factory=list)
+    features: dict = field(default_factory=dict)
 
 
 def _text(value, label: str) -> str:
@@ -51,11 +59,19 @@ def _constraint(value) -> str | list[str]:
 def _manifest(data: bytes) -> dict[str, str]:
     # Unfold continuation lines specified by the JAR manifest format.
     unfolded = re.sub(r"\r?\n ", "", data.decode("utf-8"))
-    return {key.lower(): value.strip() for line in unfolded.splitlines()
-            if ":" in line for key, value in [line.split(":", 1)]}
+    headers = {}
+    for line in unfolded.splitlines():
+        if not line:
+            break  # Ignore per-entry sections.
+        key, separator, value = line.partition(":")
+        if separator:
+            if key.lower() in headers:
+                raise ValueError(f"Duplicate manifest header: {key}")
+            headers[key.lower()] = value.strip()
+    return headers
 
 
-def _class_metadata_readable(data: bytes) -> bool:
+def _class_metadata_readable(data: bytes, symbols=None) -> bool:
     """Validate structure and reference kinds, skipping every attribute body.
 
     Deliberately limited to class-file versions through Java 25, the pinned
@@ -91,6 +107,9 @@ def _class_metadata_readable(data: bytes) -> bool:
                 # Modified UTF-8 is not ordinary UTF-8. Keep bytes: structural
                 # validation needs no string decoding or interpretation.
                 value = take(u2())
+                if symbols is not None and len(symbols) < 4096 and len(value) <= 512:
+                    if re.search(rb"Event|Listener|Render|Shader|Registr|Register|Mixin", value):
+                        symbols.add(value.decode("utf-8", errors="replace"))
             elif tag in (3, 4):
                 value = take(4)
             elif tag in (5, 6):
@@ -158,12 +177,26 @@ def _class_metadata_readable(data: bytes) -> bool:
 
 
 def inspect_jar(path: Path) -> JarMetadata:
+    return _inspect(path, [64 << 20, 20000], 0)
+
+
+def _inspect(path, remaining, depth):
     result = JarMetadata()
     try:
-        result.sha256 = digest(path)
-        files = archive(path)
-    except (OSError, ValueError, zipfile.BadZipFile, RuntimeError) as error:
-        result.diagnostics.append(Diagnostic("insufficient_evidence", f"Cannot inspect JAR: {error}"))
+        if isinstance(path, bytes):
+            result.sha256 = hashlib.sha256(path).hexdigest()
+            path = io.BytesIO(path)
+        else:
+            if path.stat().st_size > 512 << 20:
+                raise ValueError("JAR exceeds 512 MiB import limit")
+            result.sha256 = digest(path)
+        files = archive(path, remaining[0])
+        remaining[0] -= sum(map(len, files.values()))
+        remaining[1] -= len(files)
+        if remaining[1] < 0:
+            raise ValueError("Nested archive entry limit exceeded")
+    except (OSError, ValueError, zipfile.BadZipFile, RuntimeError, zlib.error, EOFError) as error:
+        result.diagnostics.append(Diagnostic("insufficient_evidence", f"Cannot inspect JAR (64 MiB expanded limit): {error}"))
         return result
     result.raw["archive_entries"] = sorted(files)
     manifest = {}
@@ -171,10 +204,15 @@ def inspect_jar(path: Path) -> JarMetadata:
         if "META-INF/MANIFEST.MF" in files:
             manifest = _manifest(files["META-INF/MANIFEST.MF"])
             result.raw["manifest"] = manifest
-        metadata_keys = [key for key in ("fabric.mod.json", "META-INF/neoforge.mods.toml", "META-INF/mods.toml") if key in files]
-        if len(metadata_keys) != 1:
-            raise ValueError("Expected exactly one Fabric, Forge, or NeoForge metadata file")
+        descriptors = {"fabric.mod.json", "META-INF/neoforge.mods.toml", "META-INF/mods.toml",
+                       "plugin.yml", "paper-plugin.yml"}
+        folded = {key.casefold() for key in descriptors}
+        metadata_keys = [key for key in files if key.casefold() in folded]
+        if len(metadata_keys) != 1 or metadata_keys[0] not in descriptors:
+            raise ValueError("Expected exactly one supported mod or plugin descriptor")
         key = metadata_keys[0]
+        if len(files[key]) > 4 << 20:
+            raise ValueError("Mod descriptor exceeds 4 MiB")
         result.raw["metadata_text"] = {key: files[key].decode("utf-8", errors="replace")}
 
         def unique_pairs(pairs):
@@ -185,7 +223,18 @@ def inspect_jar(path: Path) -> JarMetadata:
                 values[name] = value
             return values
 
-        metadata = json.loads(files[key], object_pairs_hook=unique_pairs) if key.endswith(".json") else tomllib.loads(files[key].decode("utf-8"))
+        if key.endswith(".yml"):
+            try:
+                from .plugins import read_plugin
+            except ImportError as error:
+                raise ValueError("Install the pinned PyYAML dependency for plugin analysis") from error
+            read_plugin(files[key], key, result)
+            metadata = result.raw[key]
+        elif key.endswith(".json"):
+            metadata = json.loads(files[key], object_pairs_hook=unique_pairs)
+        else:
+            metadata = tomllib.loads(files[key].decode("utf-8"))
+        json.dumps(metadata, allow_nan=False)
         result.raw[key] = metadata
         if not isinstance(metadata, dict):
             raise ValueError("Mod metadata must be an object")
@@ -203,6 +252,18 @@ def inspect_jar(path: Path) -> JarMetadata:
             if not isinstance(dependencies, dict):
                 raise ValueError("depends must be an object")
             result.required_dependencies = {_text(dep, "dependency id"): _constraint(value) for dep, value in dependencies.items()}
+            result.side = metadata.get("environment", "*")
+            if result.side == "*":
+                result.side = "both"
+            if result.side not in ("client", "server", "both"):
+                raise ValueError("Invalid Fabric environment")
+            for group in ("depends", "recommends", "suggests", "conflicts", "breaks"):
+                entries = metadata.get(group, {})
+                if not isinstance(entries, dict):
+                    raise ValueError(f"Invalid {group}")
+                for dep, value in entries.items():
+                    result.rules.append(dict(id=dep, version=_constraint(value), side="both",
+                                             kind="required" if group == "depends" else group))
             declared = metadata.get("mixins", [])
             if not isinstance(declared, list):
                 raise ValueError("mixins must be a list")
@@ -210,17 +271,15 @@ def inspect_jar(path: Path) -> JarMetadata:
                 mixins.append(_text(item.get("config") if isinstance(item, dict) else item, "mixin config"))
             if metadata.get("accessWidener"):
                 result.access_changes += (_text(metadata["accessWidener"], "accessWidener"),)
-            if metadata.get("jars"):
-                result.diagnostics.append(Diagnostic("unsupported_feature", "Nested JAR dependencies are not resolved by passive preflight"))
             if metadata.get("entrypoints"):
                 result.diagnostics.append(Diagnostic("unsupported_feature", "Declared Fabric Java entrypoints cannot run without a working Java bridge"))
-        else:
+        elif not result.plugin:
             result.loader = "neoforge" if "neoforge" in key else "forge"
             mods = metadata.get("mods", [])
             if not isinstance(mods, list) or not mods or not all(isinstance(item, dict) for item in mods):
                 raise ValueError("mods must be a nonempty table array")
             if len(mods) != 1:
-                result.diagnostics.append(Diagnostic("insufficient_evidence", "Multiple mod records in one JAR need separate evidence"))
+                raise ValueError("Multiple mod records in one JAR need separate evidence")
             mod = mods[0]
             result.mod_id = _text(mod.get("modId"), "modId")
             result.name = _text(mod.get("displayName", result.mod_id), "displayName")
@@ -234,6 +293,7 @@ def inspect_jar(path: Path) -> JarMetadata:
             declared = dependencies.get(result.mod_id, [])
             if not isinstance(declared, list):
                 raise ValueError("dependencies must be table arrays")
+            sides = {}
             for item in declared:
                 if not isinstance(item, dict):
                     raise ValueError("Dependency entry must be a table")
@@ -243,15 +303,23 @@ def inspect_jar(path: Path) -> JarMetadata:
                 dependency_type = item.get("type", "required" if mandatory else "optional")
                 if dependency_type not in ("required", "optional", "incompatible", "discouraged"):
                     raise ValueError("Unknown dependency type")
-                if dependency_type in ("incompatible", "discouraged"):
-                    result.diagnostics.append(Diagnostic("insufficient_evidence", "Negative dependency constraints need separate compatibility evidence"))
+                dep = _text(item.get("modId"), "dependency modId")
+                side = _text(item.get("side", "BOTH"), "side").lower()
+                order = item.get("ordering", "NONE")
+                if side not in ("both", "client", "server") or order not in ("NONE", "BEFORE", "AFTER"):
+                    raise ValueError("Invalid dependency side or ordering")
+                seen = sides.setdefault(dep, set())
+                if side in seen or "both" in seen or (side == "both" and seen):
+                    raise ValueError(f"Duplicate dependency: {dep}")
+                seen.add(side)
+                constraint = _constraint(item.get("versionRange", "*"))
+                result.rules.append(dict(id=dep, version=constraint, side=side, kind=dependency_type, order=order))
                 if dependency_type == "required":
-                    dep = _text(item.get("modId"), "dependency modId")
-                    if dep in result.required_dependencies:
-                        raise ValueError(f"Duplicate required dependency: {dep}")
-                    result.required_dependencies[dep] = _constraint(item.get("versionRange", "*"))
+                    result.required_dependencies[dep] = constraint
             if metadata.get("loaderVersion"):
-                result.required_dependencies["javafml"] = _constraint(metadata["loaderVersion"])
+                loader = _text(metadata.get("modLoader", "javafml"), "modLoader")
+                result.required_dependencies[loader] = _constraint(metadata["loaderVersion"])
+                result.rules.append(dict(id=loader, version=metadata["loaderVersion"], side="both", kind="required"))
             declared = metadata.get("mixins", [])
             if not isinstance(declared, list):
                 raise ValueError("mixins must be a table array")
@@ -260,23 +328,62 @@ def inspect_jar(path: Path) -> JarMetadata:
             # NeoForge permits an explicit list in addition to the conventional file.
             for item in metadata.get("accessTransformers", []):
                 result.access_changes += (_text(item.get("file") if isinstance(item, dict) else item, "access transformer"),)
+        for rule in result.rules:
+            if not result.plugin and not re.fullmatch(r"[a-z][a-z0-9_-]{0,127}", rule["id"]):
+                raise ValueError("Invalid dependency identifier")
         if manifest.get("mixinconfigs"):
             mixins.extend(config.strip() for config in manifest["mixinconfigs"].split(",") if config.strip())
         result.mixins = tuple(sorted(set(mixins)))
-        if not re.fullmatch(r"[a-z][a-z0-9_\-]{0,127}", result.mod_id) or not result.version or "${" in result.version:
+        if not result.plugin and not re.fullmatch(r"[a-z][a-z0-9_\-]{0,127}", result.mod_id):
+            raise ValueError("Invalid mod identifier")
+        if not result.version.strip() or "${" in result.version:
             raise ValueError("Missing, unresolved, or invalid mod identity/version")
         if manifest.get("fmlat"):
             result.access_changes += tuple("META-INF/" + part.strip() for part in manifest["fmlat"].split() if part.strip())
         if "META-INF/accesstransformer.cfg" in files:
             result.access_changes += ("META-INF/accesstransformer.cfg",)
+        nested = metadata.get("jars", []) if result.loader == "fabric" else []
+        field = "file"
+        if result.loader in ("forge", "neoforge") and "META-INF/jarjar/metadata.json" in files:
+            data = files["META-INF/jarjar/metadata.json"]
+            if len(data) > 4 << 20:
+                raise ValueError("JarJar descriptor exceeds 4 MiB")
+            jarjar = json.loads(data, object_pairs_hook=unique_pairs)
+            result.raw["jarjar"] = jarjar
+            nested = jarjar["jars"]
+            field = "path"
+        if not isinstance(nested, list) or len(nested) > 256 or (nested and depth >= 4):
+            raise ValueError("Invalid or excessive nested dependencies")
+        for spec in nested:
+            name = _text(spec[field], "nested path")
+            if name not in files or not name.endswith(".jar"):
+                result.diagnostics.append(Diagnostic("missing_dependency", f"Missing nested JAR {name}"))
+                continue
+            child = _inspect(files[name], remaining, depth + 1)
+            child.raw["nested_path"] = name
+            if child.mod_id and (child.mod_id == result.mod_id or any(m.mod_id == child.mod_id for m in result.nested)):
+                raise ValueError(f"Duplicate nested identifier {child.mod_id}")
+            result.nested.append(child)
+        if metadata.get("entrypoints"):
+            result.raw["entrypoints"] = metadata["entrypoints"]
         if any(name.endswith(".jar") for name in files):
             result.diagnostics.append(Diagnostic("unsupported_feature", "Embedded JARs require separate dependency and class evidence"))
         if "META-INF/coremods.json" in files or any(manifest.get(key) for key in ("fmlcoreplugin", "premain-class", "agent-class", "launcher-agent-class")):
             result.diagnostics.append(Diagnostic("unsupported_feature", "Coremods or Java agents require unsupported executable loader hooks"))
-    except (ValueError, TypeError, UnicodeError) as error:
+    except (ValueError, TypeError, KeyError, RecursionError, OverflowError) as error:
+        result.mod_id = ""
         result.diagnostics.append(Diagnostic("insufficient_evidence", f"Incomplete or malformed mod metadata: {error}"))
-    result.class_count = sum(name.endswith(".class") for name in files)
-    result.unreadable_classes = tuple(name for name, data in files.items() if name.endswith(".class") and not _class_metadata_readable(data))
+    classes = [name for name in files if name.endswith(".class")]
+    result.features = {"mixins": list(result.mixins), "access changes": list(result.access_changes),
+                       "custom Java behavior (unverified)": classes}
+    for label, pattern in (("events", rb"Event|Listener"), ("renderers", rb"Render|Shader"),
+                           ("registries", rb"Registr(?:y|ies|ar)|Register"), ("mixin classes", rb"Mixin")):
+        result.features[label] = [name for name in classes if re.search(pattern, name.encode(), re.I)
+                                  or re.search(pattern, files[name], re.I)]
+    result.class_count = len(classes)
+    symbols = set()
+    result.unreadable_classes = tuple(name for name in classes if not _class_metadata_readable(files[name], symbols))
+    result.features["Java symbol indicators (up to 4096)"] = sorted(symbols)
     if result.unreadable_classes:
         result.diagnostics.append(Diagnostic("unreadable_classes", "Unreadable, truncated, preview, or unsupported class metadata: " + ", ".join(result.unreadable_classes)))
     if result.mixins:
@@ -296,6 +403,8 @@ def version_matches(version: str, constraint: str | list[str]) -> bool | None:
     if isinstance(constraint, list):
         results = [version_matches(version, part) for part in constraint]
         return True if True in results else (None if None in results else False)
+    if len(constraint) > 2048 or len(version) > 2048:
+        return None
     constraint = constraint.strip()
     if constraint in ("*", ""):
         return True
