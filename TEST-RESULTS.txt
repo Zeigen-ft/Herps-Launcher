@@ -1,0 +1,20 @@
+Herps Launcher 3.1 | Agent 2 verification
+Linux x86-64, isolated Python 3.12.14, pinned requirements, Qt offscreen.
+                                     Pass    Fail   Skip   Total
+Baseline full discovery               558       0     19     577
+Final full discovery                  574       0     19     593
+Final shared lock suite                11       0      0      11
+Final Java Mods suite                 149       0      0     149
+Final conversion suite                  5       0      0       5
+
+The three focused suites are included in full discovery.
+The same 19 checks skipped before and after. They require Windows junctions
+(5), PowerShell (12), macOS AppleScript (1), or optional supplied APK (1).
+pip check found no broken requirements. The pip cache was disabled.
+Mocked network, isolated profiles and synthetic source records were used.
+No original Java mod execution, live multiplayer or rendering test was performed.
+See logs/ for full test names and output and AGENT-2-RESULTS.md for integration.
+
+Fresh ZIP replay with git am --whitespace=error matched the tested tree.
+Walker files matched byte-for-byte. Replay full discovery also passed
+574 tests with 19 skips and zero failures.

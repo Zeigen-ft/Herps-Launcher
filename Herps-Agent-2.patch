@@ -1,0 +1,1709 @@
+From a755ad602d34796be3c73865f0a81f70ce37ec88 Mon Sep 17 00:00:00 2001
+From: Codex <codex@localhost>
+Date: Mon, 14 Dec 2026 19:52:06 +0800
+Subject: [PATCH 1/5] Convert bounded GeckoLib assets into deterministic
+ model-v1 folders with a two-bone fixture
+
+---
+ ports/conversion/__main__.py                  |  11 +
+ ports/conversion/model.py                     | 235 ++++++++++++++++++
+ .../animations/walker.animation.json          |   4 +
+ .../assets/herps_test/geo/walker.geo.json     |   7 +
+ .../herps_test/textures/entity/walker.png     | Bin 0 -> 210 bytes
+ tests/test_conversion_model.py                |  83 +++++++
+ 6 files changed, 340 insertions(+)
+ create mode 100644 ports/conversion/__main__.py
+ create mode 100644 ports/conversion/model.py
+ create mode 100644 ports/conversion/walker/assets/herps_test/animations/walker.animation.json
+ create mode 100644 ports/conversion/walker/assets/herps_test/geo/walker.geo.json
+ create mode 100644 ports/conversion/walker/assets/herps_test/textures/entity/walker.png
+ create mode 100644 tests/test_conversion_model.py
+
+diff --git a/ports/conversion/__main__.py b/ports/conversion/__main__.py
+new file mode 100644
+index 0000000..a190c23
+--- /dev/null
++++ b/ports/conversion/__main__.py
+@@ -0,0 +1,11 @@
++"""Run with python -m ports.conversion from the launcher root."""
++import argparse
++import json
++from .model import convert
++
++parser = argparse.ArgumentParser(description=__doc__)
++parser.add_argument("source")
++parser.add_argument("destination")
++for key in ("geometry", "texture", "model-id", "animation"):
++    parser.add_argument("--" + key, required=key != "animation")
++print(json.dumps(convert(**vars(parser.parse_args())), indent=2))
+diff --git a/ports/conversion/model.py b/ports/conversion/model.py
+new file mode 100644
+index 0000000..3f826a5
+--- /dev/null
++++ b/ports/conversion/model.py
+@@ -0,0 +1,235 @@
++"""Passive GeckoLib asset conversion into the shared model-v1 interchange."""
++from hashlib import sha256
++import json
++import math
++from pathlib import Path
++import re
++import tempfile
++
++from herps_launcher.core import archive
++
++LIMIT = 64 << 20
++VECTOR = (0, 0, 0)
++
++
++def checkpoint(cancel):
++    if cancel and cancel.is_set():
++        raise InterruptedError("Conversion cancelled")
++
++
++def resource(value):
++    if not re.fullmatch(r"[a-z0-9_-][a-z0-9_.-]*:[a-z0-9_./-]+", value):
++        raise ValueError("Expected a namespaced resource ID")
++    namespace, path = value.split(":")
++    for part in [namespace, *path.split("/")]:
++        if not part or part.endswith(".") or re.fullmatch(r"con|prn|aux|nul|(?:com|lpt)\d", part.split(".")[0]):
++            raise ValueError("Unsafe resource path")
++    return namespace, path
++
++
++def assets(source, cancel=None):
++    source = Path(source)
++    checkpoint(cancel)
++    if source.is_symlink() or source.is_junction():
++        raise ValueError("Linked source")
++    if source.is_file():
++        if source.suffix.lower() != ".jar" or source.stat().st_size > 512 << 20:
++            raise ValueError("Expected a JAR up to 512 MiB")
++        return archive(source)
++    if not source.is_dir():
++        raise ValueError("Missing asset root")
++    result, seen, total = {}, set(), 0
++    pending = [source]
++    while pending:
++        for path in pending.pop().iterdir():
++            checkpoint(cancel)
++            name = path.relative_to(source).as_posix()
++            if (path.is_symlink() or path.is_junction() or len(seen) >= 20000
++                    or name.casefold() in seen or "\\" in name or ":" in name):
++                raise ValueError("Unsafe, duplicate or excessive local entries")
++            seen.add(name.casefold())
++            if path.is_dir():
++                pending.append(path)
++            elif path.is_file() and name.endswith((".json", ".png", ".class")):
++                if path.stat().st_size > LIMIT - total:
++                    raise ValueError("Asset set exceeds 64 MiB")
++                with path.open("rb") as stream:
++                    result[name] = stream.read(LIMIT - total + 1)
++                total += len(result[name])
++                if total > LIMIT:
++                    raise ValueError("Asset set exceeds 64 MiB")
++    return result
++
++
++def inventory(files):
++    result = {"geometry": [], "animations": [], "textures": [], "unsupported": []}
++    for name in sorted(files):
++        if name.endswith(".geo.json"):
++            result["geometry"].append(name)
++        elif name.endswith(".animation.json"):
++            result["animations"].append(name)
++        elif name.endswith(".png") and "/textures/" in name:
++            result["textures"].append(name)
++        elif name.endswith(".class") and re.search("model|render", name, re.I):
++            result["unsupported"].append("Java model or custom renderer candidate: " + name)
++    if any(name.endswith(".class") for name in files):
++        result["unsupported"].append("Java-built models, custom renderers and Java behavior are unresolved")
++    return result
++
++
++def read_json(files, key):
++    if key not in files or not key.endswith(".json") or len(files[key]) > 4 << 20:
++        raise ValueError(f"Missing or oversized JSON asset: {key}")
++
++    def unique(pairs):
++        obj = dict(pairs)
++        if len(pairs) != len(obj):
++            raise ValueError("Duplicate field or keyframe")
++        return obj
++
++    value = json.loads(files[key], object_pairs_hook=unique)
++    json.dumps(value, allow_nan=False)
++    return value
++
++
++def number(x):
++    if isinstance(x, str):
++        raise ValueError("Expressions are unsupported")
++    if type(x) not in (int, float) or not math.isfinite(x):
++        raise ValueError("Expected a finite number")
++    return x
++
++
++def vector(value, size=3):
++    if not isinstance(value, (list, tuple)) or len(value) != size:
++        raise ValueError("Invalid vector dimensions")
++    return [number(x) for x in value]
++
++
++def fields(obj, allowed):
++    if not isinstance(obj, dict):
++        raise ValueError("Expected a JSON object")
++    extra = obj.keys() - set(allowed.split())
++    if extra:
++        raise ValueError("Unsupported fields or interpolation: " + ", ".join(sorted(extra)))
++
++
++def bones_from(geometry, width, height):
++    bones, parents = [], {}
++    for bone in geometry["bones"]:
++        fields(bone, "name parent pivot rotation cubes")
++        name, parent = bone["name"], bone.get("parent")
++        if not isinstance(name, str) or not name.strip() or name in parents or len(parents) >= 1024:
++            raise ValueError("Invalid, duplicate or excessive bone names")
++        parents[name] = parent
++        cubes = []
++        for cube in bone.get("cubes", []):
++            fields(cube, "origin size uv")
++            size = vector(cube["size"])
++            if min(size) <= 0:
++                raise ValueError("Cube dimensions must be positive")
++            if isinstance(cube["uv"], dict):
++                raise ValueError("Per-face UVs are unsupported")
++            u, v = vector(cube["uv"], 2)
++            x, y, z = size
++            if min(u, v) < 0 or u + 2*(x+z) > width or v + y+z > height:
++                raise ValueError("Box UVs exceed texture bounds")
++            cubes.append(dict(origin=vector(cube["origin"]), size=size, uv=[u, v]))
++        bones.append(dict(name=name, parent=parent, cubes=cubes, pivot=vector(bone["pivot"]),
++                          rotation=vector(bone.get("rotation", VECTOR))))
++    if not any(bone["cubes"] for bone in bones):
++        raise ValueError("No cube geometry")
++    for name in parents:
++        seen = set()
++        while name is not None:
++            if name not in parents:
++                raise ValueError(f"Missing parent {name}")
++            if name in seen:
++                raise ValueError("Bone cycle")
++            seen.add(name)
++            name = parents[name]
++    return bones
++
++
++def clips_from(document, names):
++    fields(document, "format_version animations")
++    clips, used = [], set()
++    for key, clip in document["animations"].items():
++        fields(clip, "animation_length loop bones")
++        name = key.split(".")[-1]
++        length, loop = number(clip["animation_length"]), clip.get("loop", False)
++        if not name or name in used or length <= 0 or type(loop) is not bool:
++            raise ValueError("Invalid clip name, length or loop mode")
++        used.add(name)
++        tracks = []
++        for bone, track in clip["bones"].items():
++            fields(track, "rotation")
++            if bone not in names:
++                raise ValueError(f"Unknown animated bone {bone}")
++            keys = []
++            for t, value in track["rotation"].items():
++                time = number(float(t))
++                if time < 0 or time > length or (keys and time <= keys[-1]["time"]):
++                    raise ValueError("Keyframe times must increase within clip")
++                if isinstance(value, dict):
++                    fields(value, "vector lerp_mode")
++                    if value.get("lerp_mode", "linear") != "linear":
++                        raise ValueError("Unsupported interpolation")
++                    value = value["vector"]
++                keys.append(dict(time=time, value=vector(value)))
++            if not keys or keys[0]["time"] != 0 or keys[-1]["time"] != length:
++                raise ValueError("Rotation keys must span clip from zero through length")
++            tracks.append(dict(bone=bone, rotation=keys))
++        if not tracks:
++            raise ValueError("No rotation tracks")
++        clips.append(dict(name=name, seconds=length, loop=loop, tracks=tracks))
++    return clips
++
++
++def convert(source, destination, *, geometry, texture, model_id, animation=None, cancel=None):
++    """Export to a new directory. Explicit source members are never extracted."""
++    from PySide6.QtGui import QImage
++
++    resource(model_id)
++    ns, path = resource(texture)
++    member = f"assets/{ns}/textures/{path}.png"
++    files = assets(source, cancel)
++    checkpoint(cancel)
++    try:
++        doc = read_json(files, geometry)
++        fields(doc, "format_version minecraft:geometry")
++        geo, = doc["minecraft:geometry"]
++        fields(geo, "description bones")
++        desc = geo["description"]
++        w, h = desc["texture_width"], desc["texture_height"]
++        if not all(type(n) is int and 0 < n <= 4096 for n in (w, h)):
++            raise ValueError("Invalid texture dimensions")
++        png = files.get(member)
++        if not png:
++            raise ValueError("Missing texture " + member)
++        if (png[:8] != b"\x89PNG\r\n\x1a\n" or png[12:16] != b"IHDR"
++                or png[16:24] != w.to_bytes(4) + h.to_bytes(4)
++                or not png.endswith(b"\x00\x00\x00\x00IEND\xaeB`\x82")
++                or QImage.fromData(png, "PNG").isNull()):
++            raise ValueError("Corrupt PNG or mismatched texture size")
++        bones = bones_from(geo, w, h)
++        clips = clips_from(read_json(files, animation), {b["name"] for b in bones}) if animation else []
++        model = dict(schema=1, id=model_id, texture=texture, texture_size=[w, h], bones=bones, clips=clips)
++    except (TypeError, KeyError, AttributeError, OverflowError, RecursionError) as exc:
++        raise ValueError(f"Invalid geometry or keyframes: {exc}") from exc
++    report = inventory(files)
++    report.update(model=model_id, texture=texture, bones=len(bones), clips=len(clips), gameplay="unverified",
++                  inputs={k: sha256(files[k]).hexdigest() for k in (geometry, animation, member) if k})
++    report["unselected"] = sorted(set(report["geometry"] + report["animations"]) - {geometry, animation})
++    target = Path(destination)
++    if target.exists() or target.is_symlink():
++        raise ValueError("Choose a new export directory")
++    with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
++        stage = Path(tmp) / "export"
++        (stage / member).parent.mkdir(parents=True)
++        (stage / member).write_bytes(png)
++        for filename, data in [("model.json", model), ("coverage.json", report)]:
++            (stage / filename).write_bytes((json.dumps(data, indent=2, sort_keys=True, allow_nan=False)+"\n").encode())
++        checkpoint(cancel)
++        stage.rename(target)
++    return report
+diff --git a/ports/conversion/walker/assets/herps_test/animations/walker.animation.json b/ports/conversion/walker/assets/herps_test/animations/walker.animation.json
+new file mode 100644
+index 0000000..a9e9783
+--- /dev/null
++++ b/ports/conversion/walker/assets/herps_test/animations/walker.animation.json
+@@ -0,0 +1,4 @@
++{"format_version":"1.8.0","animations":{"animation.walker.walk":{
++  "animation_length":1,"loop":true,
++  "bones":{"leg":{"rotation":{"0":[-20,0,0],"0.5":[20,0,0],"1":[-20,0,0]}}}
++}}}
+diff --git a/ports/conversion/walker/assets/herps_test/geo/walker.geo.json b/ports/conversion/walker/assets/herps_test/geo/walker.geo.json
+new file mode 100644
+index 0000000..7ffe56e
+--- /dev/null
++++ b/ports/conversion/walker/assets/herps_test/geo/walker.geo.json
+@@ -0,0 +1,7 @@
++{"format_version":"1.12.0","minecraft:geometry":[{
++  "description":{"identifier":"geometry.walker","texture_width":32,"texture_height":32},
++  "bones":[
++    {"name":"body","pivot":[0,8,0],"cubes":[{"origin":[-3,8,-2],"size":[6,6,4],"uv":[0,0]}]},
++    {"name":"leg","parent":"body","pivot":[0,8,0],"cubes":[{"origin":[-1,0,-1],"size":[2,8,2],"uv":[0,12]}]}
++  ]
++}]}
+diff --git a/ports/conversion/walker/assets/herps_test/textures/entity/walker.png b/ports/conversion/walker/assets/herps_test/textures/entity/walker.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..fe8cf87d7f30d53d864a342fcde1940acff9ad76
+GIT binary patch
+literal 210
+zcmeAS@N?(olHy`uVBq!ia0vp^3LwnE1|*BCs=fdz&H|6fVg?5OL=a|NVZS^RDA?lZ
+z;usRqnp|SF^|w7UGxOoi?fsGxK(ORVs^p84=}8g^2aE#j+CQ?}v9O(b-fYdgXU&X*
+z2|M;oZ3KdcH7Tae74FAA_%in_etMuopIzeryS_j66Zj-P2uKvLZ|E@pBNf5ECnrHV
+mfSsp8q{k}3M34`SW@2c!TJDx_w`@AlJq(_%elF{r5}E-2OGLl`
+
+literal 0
+HcmV?d00001
+
+diff --git a/tests/test_conversion_model.py b/tests/test_conversion_model.py
+new file mode 100644
+index 0000000..8454f85
+--- /dev/null
++++ b/tests/test_conversion_model.py
+@@ -0,0 +1,83 @@
++import json
++from pathlib import Path
++import tempfile
++import unittest
++from zipfile import ZipFile
++
++from ports.conversion.model import convert
++
++ROOT = Path(__file__).resolve().parents[1]
++WALKER = ROOT / "ports/conversion/walker"
++OPTIONS = dict(geometry="assets/herps_test/geo/walker.geo.json",
++               animation="assets/herps_test/animations/walker.animation.json",
++               texture="herps_test:entity/walker", model_id="herps_test:walker")
++
++
++class ModelTests(unittest.TestCase):
++    def setUp(self):
++        temp = tempfile.TemporaryDirectory()
++        self.addCleanup(temp.cleanup)
++        self.root = Path(temp.name)
++
++    def test_walker(self):
++        jar = self.root / "walker.jar"
++        with ZipFile(jar, "w") as z:
++            for path in WALKER.rglob("*"):
++                if path.is_file():
++                    z.write(path, path.relative_to(WALKER))
++        for index, source in enumerate((WALKER, jar)):
++            target = self.root / str(index)
++            report = convert(source, target, **OPTIONS)
++            self.assertFalse(report["unsupported"])
++            model = json.loads((target / "model.json").read_bytes())
++            self.assertEqual(model, json.loads((ROOT / "docs/porting/contract/model-v1.json").read_bytes()))
++            texture = "assets/herps_test/textures/entity/walker.png"
++            self.assertEqual((target / texture).read_bytes(), (WALKER / texture).read_bytes())
++            a, b, c = model["clips"][0]["tracks"][0]["rotation"]
++            self.assertEqual((a["time"] + b["time"])/2, 0.25)
++            self.assertEqual((a["value"][0] + b["value"][0])/2, 0)
++            self.assertEqual((b["time"], b["value"][0]), (0.5, 20))
++        for file in ("model.json", "coverage.json", texture):
++            self.assertEqual((self.root / "0" / file).read_bytes(), (self.root / "1" / file).read_bytes())
++
++    def test_invalid_inputs_never_export(self):
++        from shutil import copytree
++        source = copytree(WALKER, self.root / "source")
++        out = self.root / "output"
++        for field, before, after in [
++            ("geometry", '"parent":"body"', '"parent":"unknown"'),
++            ("geometry", '"parent":"body"', '"parent":"leg"'),
++            ("geometry", "[2,8,2]", "[0,8,2]"),
++            ("geometry", "[0,12]", '{"up":[0,0]}'),
++            ("geometry", "[0,12]", "[32,32]"),
++            ("animation", '"0.5"', '"0.0"'),
++            ("animation", '"0.5"', '"2"'),
++            ("animation", "[20,0,0]", "[NaN,0,0]"),
++            ("animation", "[20,0,0]", '["query.time",0,0]'),
++            ("animation", "[20,0,0]", '{"lerp_mode":"catmullrom","vector":[1,2,3]}'),
++        ]:
++            path = source / OPTIONS[field]
++            data = path.read_text()
++            self.assertIn(before, data)
++            path.write_text(data.replace(before, after))
++            with self.subTest(after=after), self.assertRaises(ValueError):
++                convert(source, out, **OPTIONS)
++            self.assertFalse(out.exists())
++            path.write_text(data)
++        for texture in ("sample:absent", "herps_test:../escape", "test:/absolute", "test:con"):
++            with self.assertRaises(ValueError):
++                convert(source, out, **{**OPTIONS, "texture": texture})
++
++    def test_invalid_archive_cancellation_and_java_evidence(self):
++        from threading import Event
++        from ports.conversion.model import inventory
++        cancel = Event()
++        cancel.set()
++        with self.assertRaises(InterruptedError):
++            convert(WALKER, self.root / "cancelled", cancel=cancel, **OPTIONS)
++        jar = self.root / "bad.jar"
++        with ZipFile(jar, "w") as z:
++            z.writestr("../escape", "no")
++        with self.assertRaises(ValueError):
++            convert(jar, self.root / "bad", **OPTIONS)
++        self.assertIn("MobRenderer.class", str(inventory({"MobRenderer.class": b""})["unsupported"]))
+-- 
+2.56.1
+
+
+From 7bd30d898262931688a00583501f4ca4f7a7e41e Mon Sep 17 00:00:00 2001
+From: Codex <codex@localhost>
+Date: Mon, 14 Dec 2026 19:54:30 +0800
+Subject: [PATCH 2/5] Resolve provider aliases and transitive source pins with
+ opt-in verified Modrinth retrieval
+
+---
+ herps_launcher/javamods/adapter.py  |  13 ++-
+ herps_launcher/javamods/graph.py    |  54 +++++++--
+ herps_launcher/javamods/metadata.py |   5 +
+ herps_launcher/javamods/modrinth.py | 166 ++++++++++++++++++++++++++++
+ tests/test_javamods_providers.py    | 146 ++++++++++++++++++++++++
+ 5 files changed, 372 insertions(+), 12 deletions(-)
+ create mode 100644 herps_launcher/javamods/modrinth.py
+ create mode 100644 tests/test_javamods_providers.py
+
+diff --git a/herps_launcher/javamods/adapter.py b/herps_launcher/javamods/adapter.py
+index 7f5c53c..6292717 100644
+--- a/herps_launcher/javamods/adapter.py
++++ b/herps_launcher/javamods/adapter.py
+@@ -328,11 +328,15 @@ class PortPackAdapter:
+             if meta.mod_id in found:
+                 raise ValueError(f"Ambiguous duplicate dependency ID: {meta.mod_id}")
+             found[meta.mod_id] = meta
++        self._record_dependencies(report, found)
++        return found
++
++    @staticmethod
++    def _record_dependencies(report, found):
+         report.raw_evidence["dependency_files"] = {key: {"version": m.version, "sha256": m.sha256,
+             "loader": m.loader, "rules": m.rules, "side": m.side, "features": m.features,
+             "nested": [asdict(child) for child in m.nested],
+             "metadata": m.raw, "diagnostics": [asdict(d) for d in m.diagnostics]} for key, m in found.items()}
+-        return found
+ 
+     def _dependency_diagnostics(self, root: JarMetadata, available: dict[str, JarMetadata]) -> list[Diagnostic]:
+         diagnostics = []
+@@ -436,7 +440,8 @@ class PortPackAdapter:
+             mod.diagnostics.append(Diagnostic("insufficient_evidence", f"Run validation did not complete: {error}"))
+         return self._finish(report)
+ 
+-    def check(self, jar: Path, dependencies: Path | None = None, acknowledge_restricted: bool = False) -> AnalysisReport:
++    def check(self, jar: Path, dependencies: Path | None = None, acknowledge_restricted: bool = False,
++              *, providers=None) -> AnalysisReport:
+         report = self._new("check")
+         try:
+             copied = self._copy(Path(jar).expanduser().absolute(), report.workspace / "input" / safe_name(Path(jar).name))
+@@ -444,6 +449,10 @@ class PortPackAdapter:
+             meta = inspect_jar(copied)
+             if meta.mod_id in available and available[meta.mod_id].sha256 != meta.sha256:
+                 raise ValueError(f"Ambiguous duplicate input/dependency ID: {meta.mod_id}")
++            if providers and meta.mod_id and meta.loader in ("fabric", "forge", "neoforge"):
++                from .modrinth import complete
++                complete(self, meta, available, report, providers)
++                self._record_dependencies(report, available)
+             available.setdefault(meta.mod_id, meta)
+             report.mods.append(self._mod(copied, meta.mod_id, available, report, acknowledge_restricted))
+         except (OSError, ValueError) as error:
+diff --git a/herps_launcher/javamods/graph.py b/herps_launcher/javamods/graph.py
+index 58556ef..c22bb7b 100644
+--- a/herps_launcher/javamods/graph.py
++++ b/herps_launcher/javamods/graph.py
+@@ -15,6 +15,9 @@ def match(loader, version, expression):
+         return True if True in results else None if None in results else False
+     if not expression or len(expression) > 2048 or len(version) > 2048:
+         return None
++    expression = expression.strip()
++    if not expression:
++        return None
+     if expression == "*":
+         return True
+     if loader in ("forge", "neoforge"):
+@@ -23,6 +26,12 @@ def match(loader, version, expression):
+         parts = re.split(r"(?<=[)\]])\s*,\s*(?=[\[(])", expression)
+         if len(parts) > 1:
+             return match(loader, version, parts)
++        # Maven treats + as part of the version, not disposable build metadata.
++        if re.fullmatch(r"[0-9.]+\+[0-9.]+", version):
++            suffix = "+" + version.split("+")[1]
++            bounds = [v.strip() for v in expression[1:-1].split(",") if v.strip()]
++            if bounds and all(v.endswith(suffix) for v in bounds):
++                return version_matches(version.removesuffix(suffix), expression.replace(suffix, ""))
+         if expression == f"[{version}]":
+             return True
+         return version_matches(version, expression)
+@@ -32,7 +41,7 @@ def match(loader, version, expression):
+             return match(loader, version, expression.split("||"))
+         version = version.split("+")[0]
+         tests = []
+-        for token in expression.split():
++        for token in re.sub(r"([<>=~^])\s+", r"\1", expression).split():
+             if token == version or token == "=" + version:
+                 tests.append(True)
+                 continue
+@@ -45,13 +54,25 @@ def match(loader, version, expression):
+                 token = ".".join(parts[:count]) + ".*"
+             if token.startswith(("[", "(")) or not token:
+                 return None
+-            tests.append(version_matches(version, token))
++            if re.fullmatch(r"(?:[<>]=?|=)?[0-9]+(?:\.[0-9]+)*", token) and "-" in version:
++                # A numeric release sorts after its prerelease.
++                base = version.partition("-")[0]
++                release = token.lstrip("<>=")
++                if version_matches(base, release) is True:
++                    tests.append(token.startswith("<"))
++                    continue
++                tests.append(version_matches(base, token))
++            else:
++                tests.append(version_matches(version, token))
+         return False if False in tests else None if not tests or None in tests else True
+     return None
+ 
+ 
+-def resolve(root, available, side):
++def resolve(root, available, side, *, missing=None, runtime=None):
+     """Return grouped evidence plus blocking diagnostics for one source side."""
++    if side not in ("client", "server"):
++        raise ValueError("Expected client or server")
++    runtime = {"minecraft": GAME, **(runtime or {})}
+     nodes = {**available, root.mod_id: root}
+     pending = list(nodes.values())
+     while pending:
+@@ -62,8 +83,14 @@ def resolve(root, available, side):
+                 raise ValueError(f"Duplicate nested dependency ID: {child.mod_id}")
+             nodes[child.mod_id] = child
+             pending.append(child)
++    providers = {}
++    for node in nodes.values():
++        if node.side not in ("both", side):
++            continue
++        for alias in [node.mod_id, *node.raw.get("provides", [])]:
++            providers.setdefault(alias, {})[node.mod_id] = node
+     groups = {key: [] for key in ("missing", "conflicting", "cyclic", "optional",
+-                                    "unresolved", "recommended", "resolved", "excluded")}
++                                    "unresolved", "recommended", "resolved", "excluded", "ambiguous")}
+     diagnostics = []
+ 
+     def record(group, message, code=None):
+@@ -109,27 +136,34 @@ def resolve(root, available, side):
+             soft = kind in ("suggests", "recommends", "discouraged", "conflicts")
+             if kind != "required" and not negative:
+                 record("optional", label)
+-            if dep in RUNTIMES and not node.plugin:
++            if dep in RUNTIMES and dep not in runtime and not node.plugin:
+                 record("unresolved", label + " has no working Java bridge",
+                        "unsupported_feature" if kind == "required" else None)
+                 continue
+-            candidate = nodes.get(dep)
+-            if dep == "minecraft" and not node.plugin:
+-                version = GAME
++            choices = providers.get(dep, {})
++            candidate = next(iter(choices.values()), nodes.get(dep))
++            if dep in runtime and not node.plugin:
++                version = runtime[dep]
++            elif len(choices) > 1:
++                record("ambiguous", label + " · providers " + ", ".join(sorted(choices)),
++                       "ambiguous_provider" if not soft else None)
++                continue
+             elif not candidate or candidate.side not in ("both", side):
+                 if kind == "required":
+                     if candidate:
+                         record("conflicting", label + f" is {candidate.side} only", "wrong_side")
+                     else:
++                        if missing is not None:
++                            missing.add(dep)
+                         record("missing", label + " is absent", "missing_dependency")
+                 continue
+             else:
+                 version = candidate.version
+                 if candidate.loader != node.loader and not (candidate.plugin and node.plugin):
+-                    record("unresolved", label + f" uses {candidate.loader}", "insufficient_evidence" if kind == "required" else None)
++                    record("conflicting", label + f" uses {candidate.loader}", "loader_conflict" if kind == "required" else None)
+                     continue
+                 if not negative:
+-                    if dep in active:
++                    if candidate.mod_id in active:
+                         record("cyclic", label + " creates a dependency cycle", "dependency_cycle")
+                     else:
+                         stack.append((candidate, False))
+diff --git a/herps_launcher/javamods/metadata.py b/herps_launcher/javamods/metadata.py
+index 0948ee5..375e9d3 100644
+--- a/herps_launcher/javamods/metadata.py
++++ b/herps_launcher/javamods/metadata.py
+@@ -252,6 +252,11 @@ def _inspect(path, remaining, depth):
+             if not isinstance(dependencies, dict):
+                 raise ValueError("depends must be an object")
+             result.required_dependencies = {_text(dep, "dependency id"): _constraint(value) for dep, value in dependencies.items()}
++            aliases = metadata.get("provides", [])
++            if not isinstance(aliases, list) or any(not isinstance(a, str) or not re.fullmatch(
++                    r"[a-z][a-z0-9_-]{0,127}", a) for a in aliases) or len(set(aliases)) != len(aliases):
++                raise ValueError("Invalid Fabric provides list")
++            result.raw["provides"] = aliases
+             result.side = metadata.get("environment", "*")
+             if result.side == "*":
+                 result.side = "both"
+diff --git a/herps_launcher/javamods/modrinth.py b/herps_launcher/javamods/modrinth.py
+new file mode 100644
+index 0000000..3654606
+--- /dev/null
++++ b/herps_launcher/javamods/modrinth.py
+@@ -0,0 +1,166 @@
++"""Opt-in source retrieval via Modrinth v2 /version/{id}. No descriptor URLs."""
++from hashlib import sha512
++from http.client import HTTPException
++from io import BytesIO
++from pathlib import Path
++import re
++import tempfile
++from urllib.parse import unquote, urlsplit
++from urllib.request import build_opener, HTTPRedirectHandler, Request
++
++from ..core import GAME
++from .graph import resolve
++from .metadata import inspect_jar
++
++MAX_JAR = 64 << 20
++MAX_SET = 512 << 20
++
++
++class NoRedirect(HTTPRedirectHandler):
++    def redirect_request(self, *args, **kwargs):
++        raise ValueError("Modrinth redirects are disabled")
++
++
++def check(cancel):
++    if cancel and cancel.is_set():
++        raise InterruptedError("Dependency download cancelled")
++
++
++def stream(url, output, limit, cancel):
++    check(cancel)
++    request = Request(url, headers={"User-Agent": "Zeigen-ft/Herps-Launcher/3.1 (Porting Studio)"})
++    with build_opener(NoRedirect()).open(request, timeout=15) as response:
++        if response.status != 200 or response.geturl() != url:
++            raise ValueError("Unexpected Modrinth response")
++        declared = response.headers.get("Content-Length")
++        if declared is not None and not 0 < int(declared) <= limit:
++            raise ValueError("Invalid download length")
++        count = 0
++        while True:
++            check(cancel)
++            chunk = response.read(min(65536, limit - count + 1))
++            if not chunk:
++                break
++            count += len(chunk)
++            if count > limit:
++                raise ValueError("Download exceeds size limit")
++            output.write(chunk)
++        check(cancel)
++        if declared and int(declared) != count:
++            raise ValueError("Truncated download")
++
++
++def parse_selection(text):
++    from .adapter import _json
++    if len(text) > 65536:
++        raise ValueError("Oversized Modrinth selection")
++    data = _json(text)
++    if not isinstance(data, dict) or not 1 <= len(data) <= 64:
++        raise ValueError("Select 1–64 exact Modrinth versions")
++    for key, pin in data.items():
++        if (not re.fullmatch(r"[a-z][a-z0-9_-]{0,127}", key)
++                or not isinstance(pin, dict) or set(pin) != {"project", "version"}
++                or not all(isinstance(v, str) and re.fullmatch("[A-Za-z0-9]{1,64}", v)
++                           for v in pin.values())):
++            raise ValueError(f"Expected one project ID and version ID for {key}")
++    return data
++
++
++def artifact(pin, loader, cancel):
++    from .adapter import _json
++    project, version = pin["project"], pin["version"]
++    data = BytesIO()
++    stream("https://api.modrinth.com/v2/version/" + version, data, 2 << 20, cancel)
++    release = _json(data.getvalue().decode())
++    if (release["project_id"] != project or release["id"] != version
++            or not isinstance(release["loaders"], list) or loader not in release["loaders"]
++            or not isinstance(release["game_versions"], list) or GAME not in release["game_versions"]):
++        raise ValueError("Project, version, loader or game mismatch")
++    files = release["files"]
++    if not isinstance(files, list):
++        raise ValueError("Invalid Modrinth file list")
++    candidates = [f for f in files if f["primary"] is True and f["filename"].endswith(".jar")]
++    if len(candidates) != 1:
++        raise ValueError("Missing or ambiguous primary Modrinth JAR")
++    item = candidates[0]
++    url, size, expected = item["url"], item["size"], item["hashes"]["sha512"]
++    parts = urlsplit(url)
++    filename = item["filename"]
++    if (parts.scheme != "https" or parts.netloc != "cdn.modrinth.com" or parts.query or parts.fragment
++            or not re.fullmatch(r"[A-Za-z0-9._+ ()-]+\.jar", filename)
++            or unquote(parts.path) != f"/data/{project}/versions/{version}/{filename}"
++            or any(ord(c) < 33 for c in url)):
++        raise ValueError("Unapproved Modrinth URL or filename")
++    if type(size) is not int or not 0 < size <= MAX_JAR or not re.fullmatch("[a-f0-9]{128}", expected):
++        raise ValueError("Invalid size or SHA-512")
++    return url, size, expected
++
++
++def verified(path, size, expected, cancel):
++    if path.is_symlink() or path.is_junction() or not path.is_file() or path.stat().st_size != size:
++        return False
++    digest = sha512()
++    with path.open("rb") as src:
++        for chunk in iter(lambda: src.read(65536), b""):
++            check(cancel)
++            digest.update(chunk)
++    return digest.hexdigest() == expected
++
++
++def fetch(key, pin, loader, cache, budget, cancel=None):
++    from json import dumps
++    parse_selection(dumps({key: pin}))
++    url, size, expected = artifact(pin, loader, cancel)
++    if size > budget:
++        raise ValueError("Dependency set exceeds import limits")
++    if cache.is_symlink() or cache.is_junction():
++        raise ValueError("Linked dependency cache")
++    cache.mkdir(exist_ok=True, parents=True)
++    target = cache / (expected + ".jar")
++    if not verified(target, size, expected, cancel):
++        with tempfile.TemporaryDirectory(dir=cache) as tmp:
++            partial = Path(tmp) / "download"
++            with partial.open("xb") as out:
++                stream(url, out, size, cancel)
++            if not verified(partial, size, expected, cancel):
++                raise ValueError("Downloaded size or SHA-512 mismatch")
++            check(cancel)
++            partial.replace(target)
++    return target
++
++
++def complete(adapter, root, available, report, pins):
++    """Recompute missing transitive IDs after each approved download."""
++    attempted = set()
++    records = report.raw_evidence["modrinth"] = {}
++    budget = MAX_SET - sum(Path(m.raw["source_path"]).stat().st_size for m in available.values())
++    while True:
++        check(adapter.cancel)
++        missing = set()
++        for side in ("client", "server"):
++            resolve(root, available, side, missing=missing)
++        pending = sorted((missing & pins.keys()) - attempted)
++        if not pending:
++            return
++        key = pending[0]
++        attempted.add(key)
++        record = records[key] = dict(pins[key])
++        try:
++            if len(available) >= 4096:
++                raise ValueError("Too many dependencies")
++            path = fetch(key, pins[key], root.loader, report.workspace.parent.parent / "modrinth",
++                         budget, adapter.cancel)
++            budget -= path.stat().st_size
++            dest = adapter._copy(path, report.workspace / "dependencies" / path.name)
++            if not verified(dest, path.stat().st_size, path.stem, adapter.cancel):
++                raise ValueError("Dependency changed during staging")
++            meta = inspect_jar(dest)
++            if meta.mod_id != key or meta.loader != root.loader:
++                raise ValueError("Downloaded descriptor ID or loader mismatch")
++            meta.raw.update(source_path=str(dest), original_filename=path.name)
++            available[key] = meta
++            record.update(sha512=path.stem, sha256=meta.sha256, status="verified bytes")
++        except InterruptedError:
++            raise
++        except (ValueError, OSError, HTTPException, KeyError, TypeError, AttributeError) as exc:
++            record.update(status="unresolved", error=str(exc))
+diff --git a/tests/test_javamods_providers.py b/tests/test_javamods_providers.py
+new file mode 100644
+index 0000000..5c7fd43
+--- /dev/null
++++ b/tests/test_javamods_providers.py
+@@ -0,0 +1,146 @@
++import hashlib
++from io import BytesIO
++import json
++from pathlib import Path
++import tempfile
++from threading import Event
++import unittest
++from unittest.mock import patch
++
++from herps_launcher.core import Launcher
++from herps_launcher.javamods.adapter import PortPackAdapter
++from herps_launcher.javamods.graph import resolve, match
++from herps_launcher.javamods.metadata import inspect_jar
++from herps_launcher.javamods.modrinth import fetch, parse_selection, NoRedirect
++from tools.make_javamods_fixtures import make_jar
++
++
++class Response(BytesIO):
++    status = 200
++
++    def __init__(self, data, url):
++        super().__init__(data)
++        self.url = url
++        self.headers = {}
++
++    def geturl(self):
++        return self.url
++
++
++class ProviderTests(unittest.TestCase):
++    def setUp(self):
++        tmp = tempfile.TemporaryDirectory()
++        self.addCleanup(tmp.cleanup)
++        self.root = Path(tmp.name)
++        self.cache = self.root / "cache"
++        self.pins, self.urls, self.calls = {}, {}, []
++        self.launcher = Launcher(self.root / "support")
++        self.adapter = PortPackAdapter(self.launcher, self.root / "absent")
++        self.jar = make_jar(self.root / "root.jar", depends={"child": ">=1"})
++        self.add("child", {"leaf": "*"})
++        self.add("leaf", {})
++        self.open = self.enterContext(patch("herps_launcher.javamods.modrinth.build_opener"))
++        self.open.return_value.open.side_effect = self.request
++
++    def add(self, key, deps):
++        version = key + "123"
++        data = make_jar(self.root / (key+".jar"), mod_id=key, depends=deps).read_bytes()
++        self.pins[key] = {"project": key, "version": version}
++        api = "https://api.modrinth.com/v2/version/" + version
++        cdn = f"https://cdn.modrinth.com/data/{key}/versions/{version}/file.jar"
++        self.urls[cdn] = data
++        self.urls[api] = dict(project_id=key, id=version, game_versions=["26.3"], loaders=["fabric"],
++                              files=[dict(filename="file.jar", primary=True, size=len(data), url=cdn,
++                                          hashes={"sha512": hashlib.sha512(data).hexdigest()})])
++        self.api, self.cdn = api, cdn
++
++    def request(self, request, timeout):
++        url = request.full_url
++        self.calls.append(url)
++        data = self.urls[url]
++        return Response(json.dumps(data).encode() if isinstance(data, dict) else data, url)
++
++    def download(self, cancel=None):
++        return fetch("leaf", self.pins["leaf"], "fabric", self.cache, 100000, cancel)
++
++    def test_offline_then_transitive_and_reuse(self):
++        offline = self.adapter.check(self.jar)
++        self.assertFalse(self.calls)
++        self.assertIn("child", str(offline.mods[0].diagnostics))
++        for _ in range(2):
++            report = self.adapter.check(self.jar, providers=self.pins)
++            self.assertEqual(set(report.raw_evidence["dependency_files"]), {"child", "leaf"})
++            self.assertFalse(report.mods[0].metadata.raw["source_graph"]["client"]["missing"])
++        self.assertEqual(self.calls.count(self.cdn), 1)
++
++    def test_failed_dependency_remains_visible(self):
++        self.urls[self.cdn] = b"X" * len(self.urls[self.cdn])
++        report = self.adapter.check(self.jar, providers=self.pins)
++        self.assertIn("SHA-512", report.raw_evidence["modrinth"]["leaf"]["error"])
++        self.assertIn("leaf", str(report.mods[0].metadata.raw["source_graph"]["client"]["missing"]))
++
++    def test_reject_ambiguous_or_mismatched_metadata(self):
++        original = self.urls[self.api]
++        for change in (dict(id="other"), dict(project_id="other"), dict(loaders=["forge"]),
++                       dict(game_versions=["1"]), dict(files=original["files"]*2)):
++            self.urls[self.api] = {**original, **change}
++            with self.assertRaises(ValueError):
++                self.download()
++        self.assertNotIn(self.cdn, self.calls)
++
++    def test_origins_paths_and_redirects(self):
++        for url in ("http://cdn.modrinth.com", self.cdn.replace("com/", "com.invalid/"),
++                    self.cdn.replace("file", "%2e%2e/file"), self.cdn+"?redirect=1"):
++            self.urls[self.api]["files"][0]["url"] = url
++            with self.assertRaises(ValueError):
++                self.download()
++        with self.assertRaises(ValueError):
++            NoRedirect().redirect_request()
++        for raw in ('{"leaf":{},"leaf":{}}', '{"leaf":{"project":"../x","version":"url"}}'):
++            with self.assertRaises(ValueError):
++                parse_selection(raw)
++
++    def test_cancellation_cleanup_and_limits(self):
++        stop = Event()
++
++        def interrupt(request, timeout):
++            response = self.request(request, timeout)
++            if request.full_url == self.cdn:
++                stop.set()
++            return response
++
++        self.open.return_value.open.side_effect = interrupt
++        with self.assertRaises(InterruptedError):
++            self.download(stop)
++        self.assertEqual(list(self.cache.iterdir()), [])
++        self.open.return_value.open.side_effect = self.request
++        self.urls[self.cdn] += b"overflow"
++        with self.assertRaises(ValueError):
++            self.download()
++        self.assertEqual(list(self.cache.iterdir()), [])
++
++    def test_recheck_cache_and_no_selection_for_unneeded_pin(self):
++        path = self.download()
++        path.write_bytes(b"bad")
++        self.assertEqual(self.download().read_bytes(), self.urls[self.cdn])
++        self.calls.clear()
++        self.adapter.check(self.jar, providers={"leaf": self.pins["leaf"]})
++        self.assertFalse(self.calls)
++
++    def test_conflicting_aliases_runtime_and_side(self):
++        root = inspect_jar(self.jar)
++        first = inspect_jar(self.root / "leaf.jar")
++        second = inspect_jar(make_jar(self.root / "extra.jar", mod_id="extra"))
++        first.raw["provides"] = second.raw["provides"] = ["child"]
++        nodes = {"leaf": first, "extra": second}
++        self.assertTrue(resolve(root, nodes, "client")[0]["ambiguous"])
++        second.side = "server"
++        self.assertFalse(resolve(root, nodes, "client")[0]["ambiguous"])
++        first.loader = "forge"
++        self.assertTrue(resolve(root, nodes, "client")[0]["conflicting"])
++        root.rules.append(dict(id="fabricloader", kind="required", version=">=0.20", side="both"))
++        graph, _ = resolve(root, {}, "client", runtime={"fabricloader": "0.19", "minecraft": "1.20"})
++        self.assertEqual(len(graph["conflicting"]), 2)
++        self.assertTrue(match("fabric", "1.2.3+mc", ">= 1.2 < 2"))
++        self.assertFalse(match("fabric", "1.2.3-beta", ">=1.2.3"))
++        self.assertTrue(match("neoforge", "9.2.3+1.21.1", "[9.2.2+1.21.1,)"))
+-- 
+2.56.1
+
+
+From 5ee83b6c8585d363d892ccd1f8fc987df6f5b134 Mon Sep 17 00:00:00 2001
+From: Codex <codex@localhost>
+Date: Mon, 14 Dec 2026 19:56:08 +0800
+Subject: [PATCH 3/5] Integrate Studio model workers, provider review and
+ analysis-only plugin maps
+
+---
+ herps_launcher/javamods/metadata.py       |   3 +-
+ herps_launcher/javamods/page.py           | 119 ++++++++++++++++++++--
+ herps_launcher/javamods/plugins.py        |  29 ++++++
+ herps_launcher/javamods/studio_dialogs.py |  59 +++++++++++
+ tests/test_javamods_ui.py                 |  64 ++++++++++++
+ 5 files changed, 266 insertions(+), 8 deletions(-)
+ create mode 100644 herps_launcher/javamods/studio_dialogs.py
+
+diff --git a/herps_launcher/javamods/metadata.py b/herps_launcher/javamods/metadata.py
+index 375e9d3..879f16a 100644
+--- a/herps_launcher/javamods/metadata.py
++++ b/herps_launcher/javamods/metadata.py
+@@ -225,10 +225,11 @@ def _inspect(path, remaining, depth):
+ 
+         if key.endswith(".yml"):
+             try:
+-                from .plugins import read_plugin
++                from .plugins import mapping, read_plugin
+             except ImportError as error:
+                 raise ValueError("Install the pinned PyYAML dependency for plugin analysis") from error
+             read_plugin(files[key], key, result)
++            result.raw["plugin_mapping"] = mapping(result, files)
+             metadata = result.raw[key]
+         elif key.endswith(".json"):
+             metadata = json.loads(files[key], object_pairs_hook=unique_pairs)
+diff --git a/herps_launcher/javamods/page.py b/herps_launcher/javamods/page.py
+index b7a6ce8..82828a0 100644
+--- a/herps_launcher/javamods/page.py
++++ b/herps_launcher/javamods/page.py
+@@ -8,7 +8,8 @@ import tempfile
+ from threading import Event, Lock
+ 
+ from PySide6.QtCore import QTimer, Qt
+-from . import targets
++from . import targets, studio_dialogs
++from ports.conversion import model as conversion
+ from ..core import json_write
+ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QLineEdit,
+     QListWidget, QMessageBox, QProgressBar, QPushButton, QSplitter, QTabWidget,
+@@ -90,6 +91,16 @@ class JavaModsPage(QWidget):
+         self.analyze_button = self._button(row, "Analyze", self.analyze)
+         self.resolve_button = self._button(row, "Resolve dependencies…", self.resolve_dependencies)
+         imported_box.addLayout(row)
++        row = QHBoxLayout()
++        self.model_button = self._button(row, "JAR models…", self.inspect_models)
++        self.asset_button = self._button(row, "Asset folder…", lambda: self.inspect_models(True))
++        imported_box.addLayout(row)
++        row = QHBoxLayout()
++        self.model_export = self._button(row, "Export model…", self.export_model)
++        self.fetch_button = self._button(row, "Modrinth…", self.review_sources)
++        self.plugin_button = self._button(row, "Plugin map…", self.export_mapping)
++        imported_box.addLayout(row)
++        self.model_source = None
+         self.port_button = self._button(imported_box, "Port to Herspers · data only", self.port_mod)
+         self.tabs.addTab(imported, "Sources")
+ 
+@@ -178,6 +189,7 @@ class JavaModsPage(QWidget):
+     def refresh_profile(self):
+         profile = self.launcher.config["profile"]
+         if profile != self._profile:
++            self.model_source = None
+             self.staged = None
+             self._profile = profile
+             self.library = JavaModLibrary(self.launcher)
+@@ -203,7 +215,13 @@ class JavaModsPage(QWidget):
+             button.setEnabled(not busy and selected)
+         for button in (self.enable_button, self.remove_button, self.open_folder_button, self.port_details_button):
+             button.setEnabled(not busy and ported)
+-        if selected and self._selected().loader in ("bukkit", "paper"):
++        plugin = selected and self._selected().loader in ("bukkit", "paper")
++        self.asset_button.setEnabled(not busy)
++        self.model_button.setEnabled(not busy and selected and not plugin)
++        self.model_export.setEnabled(not busy and self.model_source is not None)
++        self.fetch_button.setEnabled(not busy and selected and not plugin)
++        self.plugin_button.setEnabled(not busy and bool(plugin))
++        if plugin:
+             self.port_button.setEnabled(False)
+         self.lock_button.setEnabled(not busy)
+         self.map_button.setEnabled(not busy)
+@@ -216,7 +234,7 @@ class JavaModsPage(QWidget):
+         exportable = bool(self._report_file())
+         self.export_json_button.setEnabled(not busy and exportable)
+         self.export_text_button.setEnabled(not busy and exportable)
+-        self.cancel_button.setEnabled(busy and self._operation == "analysis" and not self._cancel.is_set())
++        self.cancel_button.setEnabled(busy and self._operation in ("analysis", "models") and not self._cancel.is_set())
+         if self._committing:
+             self.cancel_button.setEnabled(False)
+         self.errors_button.setEnabled(not busy and (self.current_report is not None or bool(self._last_error)))
+@@ -311,6 +329,9 @@ class JavaModsPage(QWidget):
+             self._operation = ""
+             self.progress.setRange(0, 1)
+             self.progress.setValue(0)
++            if self._cancel.is_set():
++                self.status.setText("Operation cancelled.")
++                return
+             self._last_error = message
+             self.status.setText("Operation failed. " + _short(message, 350))
+             self.details.append("\nOperation error:\n" + _short(message))
+@@ -378,7 +399,7 @@ class JavaModsPage(QWidget):
+     def resizeEvent(self, event):
+         super().resizeEvent(event)
+         self.splitter.setOrientation(Qt.Vertical if self.width() < 740 else Qt.Horizontal)
+-        self.splitter.setMinimumHeight(520 if self.width() < 740 else 290)
++        self.splitter.setMinimumHeight(620 if self.width() < 740 else 385)
+ 
+     def dragEnterEvent(self, event):
+         urls = event.mimeData().urls()
+@@ -492,7 +513,83 @@ class JavaModsPage(QWidget):
+             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Cancel)
+         return answer == QMessageBox.StandardButton.Yes
+ 
+-    def analyze(self, dependencies=None):
++    def review_sources(self):
++        self._require_selected()
++        pins = studio_dialogs.choose_providers(self)
++        if pins:
++            self.analyze(providers=pins)
++
++    def inspect_models(self, folder=False):
++        self.window.require_idle()
++        self.model_source = None
++        self.busy_changed()
++        if folder:
++            location = QFileDialog.getExistingDirectory(self, "Choose the directory containing assets/")
++            if not location:
++                return
++            source = Path(location)
++            entry = None
++        else:
++            entry = self._require_selected()
++            source = entry.path
++
++        def work(progress):
++            if entry and self.library._entry(entry.token).sha256 != entry.sha256:
++                raise ValueError("Imported source changed")
++            return conversion.inventory(conversion.assets(source, self._cancel))
++
++        def done(data):
++            if self._cancel.is_set():
++                self.status.setText("Model inspection cancelled.")
++                return
++            self.details.setPlainText(_short(json.dumps(data, indent=2), 100000))
++            if data["geometry"] and data["textures"]:
++                self.model_source = source, data, entry
++                self.status.setText("Review assets, then select Export model to map the texture and animation.")
++            else:
++                self.status.setText("No convertible geometry and texture pair. Java renderers remain unresolved.")
++            self.busy_changed()
++
++        self._run("models", "Inspecting local geometry and textures…", work, done)
++
++    def export_model(self):
++        self.window.require_idle()
++        source, data, entry = self.model_source
++        options = studio_dialogs.choose_assets(self, data)
++        if not options:
++            return
++        parent = QFileDialog.getExistingDirectory(self, "Parent for a new model-v1 folder")
++        if not parent:
++            return
++        target = Path(parent) / "model-v1"
++
++        def work(progress):
++            if entry and self.library._entry(entry.token).sha256 != entry.sha256:
++                raise ValueError("Imported source changed")
++            return conversion.convert(source, target, cancel=self._cancel, **options)
++
++        def done(report):
++            self.details.setPlainText(_short(json.dumps(report, indent=2), 100000))
++            self.status.setText(f"Exported intermediate model to {target}. No runtime package installed.")
++
++        self._run("models", "Validating geometry, texture and keyframes…", work, done)
++
++    def export_mapping(self):
++        entry = self._require_selected()
++        path, _ = QFileDialog.getSaveFileName(self, "Export plugin mapping", "plugin-map.json", "JSON (*.json)")
++        if not path:
++            return
++        if Path(path).suffix.lower() != ".json" or Path(path).exists():
++            raise ValueError("Choose a new JSON file")
++
++        def work(progress):
++            current = self.library._entry(entry.token)
++            json_write(Path(path), current.metadata.raw["plugin_mapping"])
++
++        self._run("mapping", "Checking plugin descriptors…", work,
++                  lambda _: self.status.setText("Plugin map exported. Java handlers remain unresolved."))
++
++    def analyze(self, dependencies=None, *, providers=None):
+         entry = self._require_selected()
+         acknowledge = self._acknowledge(entry)
+         if getattr(entry.metadata, "license", "") and any(part in entry.metadata.license.lower() for part in
+@@ -505,7 +602,10 @@ class JavaModsPage(QWidget):
+         def work(progress):
+             progress("Analyzing metadata and data-tier evidence. The tool call cannot be interrupted; Discard waits for it to finish.")
+             adapter.cancel = self._cancel
+-            report = adapter.check(entry.path, dependencies=folder, acknowledge_restricted=acknowledge)
++            kwargs = {"providers": providers} if providers else {}
++            report = adapter.check(entry.path, dependencies=folder, acknowledge_restricted=acknowledge, **kwargs)
++            if not report.mods and report.diagnostics and not self._cancel.is_set():
++                raise ValueError(report.diagnostics[0].message)
+             with self._cancel_lock:
+                 if self._cancel.is_set():
+                     return None
+@@ -533,7 +633,7 @@ class JavaModsPage(QWidget):
+             self.analyze(Path(path))
+ 
+     def cancel_analysis(self):
+-        if self._operation == "analysis":
++        if self._operation in ("analysis", "models"):
+             with self._cancel_lock:
+                 if self._committing:
+                     self.cancel_button.setEnabled(False)
+@@ -654,6 +754,7 @@ class JavaModsPage(QWidget):
+                   lambda progress: self._read_report(entry.report_file), done)
+ 
+     def show_import_details(self):
++        self.model_source = None
+         entry = self._selected()
+         if entry is None:
+             if self.tabs.currentIndex() == 0:
+@@ -679,6 +780,8 @@ class JavaModsPage(QWidget):
+             for field in ("bootstrapper", "loader", "commands", "permissions"):
+                 if plugin[field]:
+                     lines.append(f"{field.title()}: " + json.dumps(plugin[field], ensure_ascii=False))
++            mapping = meta["raw"].get("plugin_mapping", {})
++            lines.append("Event candidates (unresolved): " + _short(json.dumps(mapping.get("event_hooks", []))))
+             lines.append("")
+         lines.append("Source dependencies")
+         for rule in meta.get("rules", []):
+@@ -755,6 +858,8 @@ class JavaModsPage(QWidget):
+                 code = diagnostic.get("code", "Unknown")
+                 prefix = "Missing / incomplete evidence" if code == "insufficient_evidence" else "Finding"
+                 lines.append(f"{prefix} · {code}: {_short(diagnostic.get('message', ''))}")
++        for key, record in report.get("raw_evidence", {}).get("modrinth", {}).items():
++            lines.append(f"Modrinth · {key} · {record['status']} {record.get('error', '')}")
+         dependencies = report.get("raw_evidence", {}).get("dependency_files", {})
+         if dependencies:
+             lines.append("\nUser-provided dependency hash evidence (no automatic downloads):")
+diff --git a/herps_launcher/javamods/plugins.py b/herps_launcher/javamods/plugins.py
+index acf0d1b..f6f2551 100644
+--- a/herps_launcher/javamods/plugins.py
++++ b/herps_launcher/javamods/plugins.py
+@@ -97,3 +97,32 @@ def read_plugin(data, key, result):
+                 raise ValueError("Invalid Paper dependency flags")
+             add(name, required == "true", phase, order)
+     result.diagnostics.append(Diagnostic("unsupported_feature", "Analysis only. No plugin adapter for Java events, commands or permissions."))
++
++
++def mapping(meta, files):
++    """Static candidates only. A symbol does not prove registration or execution."""
++    hooks = []
++    pattern = re.compile(rb"(?:org/bukkit|io/papermc/paper|com/destroystokyo/paper)/event/[a-zA-Z0-9_/$]{1,240}Event\b")
++    truncated = False
++    for name in sorted(files):
++        if not name.endswith(".class"):
++            continue
++        data = files[name]
++        annotated = b"org/bukkit/event/EventHandler" in data
++        events = set()
++        for match in pattern.finditer(data):
++            events.add(match[0].decode().replace("/", "."))
++            if len(events) >= 128:
++                truncated = True
++                break
++        if annotated or events or b"org/bukkit/event/Listener" in data:
++            hooks.append(dict(source=name, annotation=annotated, candidates=sorted(events), status="unresolved"))
++            if len(hooks) >= 512:
++                truncated = True
++                break
++    return dict(schema=1, id=meta.mod_id, loader=meta.loader, source_sha256=meta.sha256,
++                api_version=meta.plugin["api-version"], commands=meta.plugin["commands"],
++                permissions=meta.plugin["permissions"], event_hooks=hooks, truncated=truncated,
++                dependencies=meta.rules, executable=False, java_behavior="unresolved",
++                unresolved=["Command handlers", "Permission enforcement", "Event registration and callbacks",
++                            "Dynamically registered commands and custom Java behavior"])
+diff --git a/herps_launcher/javamods/studio_dialogs.py b/herps_launcher/javamods/studio_dialogs.py
+new file mode 100644
+index 0000000..cfbd9b8
+--- /dev/null
++++ b/herps_launcher/javamods/studio_dialogs.py
+@@ -0,0 +1,59 @@
++"""Explicit asset and provider choices on the GUI thread."""
++from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFormLayout,
++                               QInputDialog, QLabel, QLineEdit, QMessageBox)
++
++from .modrinth import parse_selection
++
++
++def choose_assets(parent, inventory):
++    dialog = QDialog(parent)
++    dialog.setWindowTitle("Export model v1")
++    form = QFormLayout(dialog)
++    form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
++    form.addRow(QLabel("Choose the exact texture and optional rotation clip source."))
++    model = QLineEdit()
++    model.setPlaceholderText("namespace:model")
++    form.addRow("Model ID", model)
++    choices = {}
++    for field, title in (("geometry", "Geometry"), ("textures", "Texture"), ("animations", "Animation")):
++        combo = QComboBox()
++        combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
++        combo.setMinimumContentsLength(28)
++        combo.addItem("Static model" if field == "animations" else "Choose…", None)
++        for value in inventory[field]:
++            combo.addItem(value, value)
++        form.addRow(title, combo)
++        choices[field] = combo
++    buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
++    buttons.accepted.connect(dialog.accept)
++    buttons.rejected.connect(dialog.reject)
++    form.addRow(buttons)
++    if not dialog.exec():
++        return None
++    texture = choices["textures"].currentData()
++    geometry = choices["geometry"].currentData()
++    if not geometry or not texture or not texture.startswith("assets/"):
++        raise ValueError("Select geometry and a texture under assets/<namespace>/textures/")
++    namespace, marker, path = texture[7:-4].partition("/textures/")
++    if not marker:
++        raise ValueError("Invalid texture path")
++    return dict(geometry=geometry, animation=choices["animations"].currentData(),
++                texture=namespace + ":" + path, model_id=model.text().strip())
++
++
++def choose_providers(parent):
++    text, accepted = QInputDialog.getMultiLineText(
++        parent, "Review Modrinth sources",
++        'Enter exact IDs for approved missing dependencies, including transitive ones.\n'
++        'Example  {"library":{"project":"ProjectID","version":"VersionID"}}\n'
++        'Only use files you have permission to download. Local resolution remains available.', '{}')
++    if not accepted:
++        return None
++    pins = parse_selection(text)
++    labels = [f"{key} → {v['project']} / {v['version']}" for key, v in pins.items()]
++    if QMessageBox.question(parent, "Download for analysis?",
++            "Contact api.modrinth.com and cdn.modrinth.com for these missing sources? "
++            "Verified archives stay cached locally. No activation.\n\n" + "\n".join(labels),
++            QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Cancel) == QMessageBox.Yes:
++        return pins
++    return None
+diff --git a/tests/test_javamods_ui.py b/tests/test_javamods_ui.py
+index 939abfb..8570e13 100644
+--- a/tests/test_javamods_ui.py
++++ b/tests/test_javamods_ui.py
+@@ -106,6 +106,70 @@ class JavaModsHarness(unittest.TestCase):
+ 
+ @unittest.skipIf(QApplication is None, "Install pinned launcher requirements for Qt integration")
+ class JavaModsPageTests(JavaModsHarness):
++    def test_model_inspection_and_export_workers(self):
++        from test_conversion_model import WALKER, OPTIONS
++        with patch("PySide6.QtWidgets.QFileDialog.getExistingDirectory", side_effect=[str(WALKER), str(self.root)]), \
++                patch("herps_launcher.javamods.studio_dialogs.choose_assets", return_value=OPTIONS):
++            self.click(self.page.asset_button)
++            self.wait_idle()
++            self.assertIn("walker.geo.json", self.page.details.toPlainText())
++            self.click(self.page.model_export)
++            self.wait_idle()
++        self.assertTrue((self.root / "model-v1/model.json").exists())
++        self.assertEqual(self.launcher.config["profiles"], ["default"])
++        self.assertFalse(self.launcher.mods())
++
++    def test_model_inspection_cancel(self):
++        from test_conversion_model import WALKER
++        started, resume = threading.Event(), threading.Event()
++
++        def pause(source, cancel):
++            started.set()
++            resume.wait(3)
++            self.assertTrue(cancel.is_set())
++            raise InterruptedError("cancel")
++
++        with patch("PySide6.QtWidgets.QFileDialog.getExistingDirectory", return_value=str(WALKER)), \
++                patch("ports.conversion.model.assets", side_effect=pause):
++            self.click(self.page.asset_button)
++            self.assertTrue(started.wait(2))
++            self.click(self.page.cancel_button)
++            resume.set()
++            self.wait_idle()
++        self.assertIn("cancelled", self.page.status.text())
++        self.assertFalse(self.page.model_export.isEnabled())
++
++    def test_plugin_mapping_worker_and_analysis_only(self):
++        from test_javamods_studio import PAPER, PLUGIN, write
++        for descriptor, data in (("plugin.yml", PLUGIN), ("paper-plugin.yml", PAPER)):
++            path = write(self.root / "lake.jar", {descriptor: data, "demo/Join.class":
++                         b"Lorg/bukkit/event/EventHandler; (Lorg/bukkit/event/player/PlayerJoinEvent;)V"})
++            self.page.import_mod(path)
++            self.wait_idle()
++            self.assertFalse(self.page.port_button.isEnabled())
++            self.assertFalse(self.page.fetch_button.isEnabled())
++            out = self.root / (descriptor + ".json")
++            with patch("PySide6.QtWidgets.QFileDialog.getSaveFileName", return_value=(str(out), "")):
++                self.click(self.page.plugin_button)
++                self.wait_idle()
++            mapping = json.loads(out.read_bytes())
++            self.assertEqual(mapping["commands"]["wave"]["permission"], "lake.wave")
++            self.assertIn("lake.wave", mapping["permissions"])
++            self.assertIn("org.bukkit.event.player.PlayerJoinEvent", mapping["event_hooks"][0]["candidates"])
++            self.assertEqual(mapping["java_behavior"], "unresolved")
++            self.assertFalse(mapping["executable"])
++
++    def test_provider_decline_never_contacts_network(self):
++        self.import_fixture(depends={"lib": "*"})
++        with patch("PySide6.QtWidgets.QInputDialog.getMultiLineText",
++                   return_value=('{"lib":{"project":"abc","version":"def"}}', True)), \
++                patch.object(QMessageBox, "question", return_value=QMessageBox.Cancel), \
++                patch("herps_launcher.javamods.modrinth.build_opener") as network:
++            self.click(self.page.fetch_button)
++            self.wait_idle()
++            network.assert_not_called()
++        self.assertIsNone(self.page.current_report)
++
+     def test_runtime_requires_verified_files_and_review(self):
+         from test_javamods_studio import write
+         folder = self.root / "converted"
+-- 
+2.56.1
+
+
+From abcdec909897d235897cd932f46d96f9417d2f6d Mon Sep 17 00:00:00 2001
+From: Codex <codex@localhost>
+Date: Mon, 14 Dec 2026 19:56:53 +0800
+Subject: [PATCH 4/5] Record source compatibility without fabricated asset
+ claims and verify integrated staging
+
+---
+ ports/conversion/evidence.py      | 64 +++++++++++++++++++++++++++++
+ tests/test_conversion_evidence.py | 67 +++++++++++++++++++++++++++++++
+ 2 files changed, 131 insertions(+)
+ create mode 100644 ports/conversion/evidence.py
+ create mode 100644 tests/test_conversion_evidence.py
+
+diff --git a/ports/conversion/evidence.py b/ports/conversion/evidence.py
+new file mode 100644
+index 0000000..b943a43
+--- /dev/null
++++ b/ports/conversion/evidence.py
+@@ -0,0 +1,64 @@
++"""Reproducible compatibility inventory. No downloading or original asset export."""
++import json
++from pathlib import Path
++
++from herps_launcher.core import GAME, digest
++from herps_launcher.javamods.graph import resolve
++from herps_launcher.javamods.metadata import inspect_jar
++from .model import assets, inventory
++
++DOCS = Path(__file__).resolve().parents[2] / "docs/porting"
++SCOPE = {
++    "adventurez": ("Partial item, component and recipe builder in ports/build_content.py",
++                   "Entity models, animation, AI, loot and item actions"),
++    "stalwart_dungeons": ("Partial structure and crafting builder in ports/build_content.py",
++                          "1.20.1 registry mapping, placement, encounters, rituals and drops"),
++    "cataclysm": ("Partial templates and multipart layouts in ports/build_cataclysm.py",
++                  "1.21.1 migration, boss phases, animation, equipment, attacks and dependencies"),
++    "vantage": ("Independent client HUD in ports/vantage, no original Vantage code",
++                "HUD behavior, event timing, input, settings, rendering and persistence"),
++}
++
++
++def evidence(paths=()):
++    records = json.loads((DOCS / "source-requirements.json").read_bytes())
++    targets = json.loads((DOCS / "preview03.lock.json").read_bytes())["packages"]
++    supplied = {}
++    for path in paths:
++        path = Path(path)
++        if path.is_symlink() or not path.is_file() or path.suffix.lower() != ".jar":
++            raise ValueError("Expected a local source JAR")
++        if path.stat().st_size > 512 << 20:
++            raise ValueError("Source exceeds 512 MiB import limit")
++        key = digest(path)
++        if key in supplied or not any(row["sha256"] == key for row in records):
++            raise ValueError("Unrecognized or duplicate source digest")
++        supplied[key] = path
++    output = []
++    for row in records:
++        partial, work = SCOPE[row["id"]]
++        item = dict(declared=row, target_pin=targets[row["target"]], source="metadata only",
++                    assets=None, existing_work=partial, remaining=work,
++                    verified_model_conversions=[], gameplay="unverified")
++        path = supplied.get(row["sha256"])
++        if path:
++            meta = inspect_jar(path)
++            if meta.sha256 != row["sha256"]:
++                raise ValueError("Source changed during inspection")
++            if not meta.mod_id:
++                item.update(source="inspection rejected", errors=[d.message for d in meta.diagnostics])
++            else:
++                if (meta.mod_id, meta.loader, meta.version) != (row["id"], row["loader"], row["version"]):
++                    raise ValueError("Descriptor differs from supplied source record")
++                item.update(source="passive archive inspection", assets=inventory(assets(path)),
++                            observed=meta.required_dependencies,
++                            graph={side: resolve(meta, {}, side)[0] for side in ("client", "server")})
++                if digest(path) != meta.sha256:
++                    raise ValueError("Source changed during inventory")
++        output.append(item)
++    return dict(game=GAME, records=output)
++
++
++if __name__ == "__main__":
++    import sys
++    print(json.dumps(evidence(sys.argv[1:]), indent=2, sort_keys=True))
+diff --git a/tests/test_conversion_evidence.py b/tests/test_conversion_evidence.py
+new file mode 100644
+index 0000000..af0c7f9
+--- /dev/null
++++ b/tests/test_conversion_evidence.py
+@@ -0,0 +1,67 @@
++import json
++from pathlib import Path
++import tempfile
++import unittest
++from unittest.mock import patch
++from zipfile import ZipFile
++
++from herps_launcher.core import Launcher, pairs
++from herps_launcher.port_lock import build_lock, read_lock
++from herps_launcher.javamods.graph import resolve
++from herps_launcher.javamods.metadata import inspect_jar
++from herps_launcher.javamods.targets import install_test_profile
++from ports.conversion.evidence import evidence
++from tools.make_javamods_fixtures import make_jar
++
++
++class EvidenceTests(unittest.TestCase):
++    def test_four_source_builds_are_records_only(self):
++        rows = evidence()["records"]
++        self.assertEqual({row["declared"]["id"] for row in rows},
++                         {"adventurez", "stalwart_dungeons", "vantage", "cataclysm"})
++        with tempfile.TemporaryDirectory() as tmp:
++            for row in rows:
++                self.assertIsNone(row["assets"])
++                self.assertFalse(row["verified_model_conversions"])
++                self.assertEqual(row["gameplay"], "unverified")
++                src = row["declared"]
++                path = make_jar(Path(tmp)/"owned.jar", mod_id=src["id"], loader=src["loader"],
++                                depends=src["required"], version=src["version"])
++                with self.assertRaisesRegex(ValueError, "Unrecognized"):
++                    evidence([path])
++                meta = inspect_jar(path)
++                self.assertEqual(meta.required_dependencies, src["required"])
++                graph = resolve(meta, {}, "client")[0]
++                if src["id"] == "stalwart_dungeons":
++                    self.assertIn("minecraft", str(graph["conflicting"]))
++                elif src["id"] == "cataclysm":
++                    self.assertIn("lionfishapi", str(graph["missing"]))
++                    self.assertIn("minecraft", str(graph["recommended"]))
++                else:
++                    self.assertIn("fabric-api", str(graph["missing"]))
++
++    def test_integrated_staging_keeps_existing_profile_and_lock(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            launcher = Launcher(Path(tmp) / "support")
++            sentinel = launcher.game / "saves" / "owned" / "level.dat"
++            sentinel.parent.mkdir(parents=True)
++            sentinel.write_bytes(b"preserve")
++            folder = Path(tmp) / "combined"
++            folder.mkdir()
++            for key, side, api in (("base", "both", "0.2"), ("events", "server", "0.3")):
++                with ZipFile(folder / (key + ".hmod"), "w") as z:
++                    z.writestr("horizon-mod.toml", f'id="{key}"\nname="{key}"\nversion="1"\nside="{side}"\napi="{api}"')
++                    z.writestr("mod.wasm", bytes([0]) + b"asm")
++            lock = build_lock(folder.glob("*.hmod"), {"base": {}, "events": {"base": "1"}})
++            lock["profile_mode"] = "integrated"
++            before = json.dumps(lock)
++            with patch.object(launcher, "installation"):
++                name = install_test_profile(launcher, lock, folder, None, reviewed=True)
++            self.assertEqual(launcher.config["profile"], "default")
++            self.assertEqual(sentinel.read_bytes(), b"preserve")
++            self.assertEqual(json.dumps(lock), before)
++            launcher.config["profile"] = name
++            self.assertEqual(read_lock(launcher.port_lock_path), lock)
++            flags = pairs(launcher.game / "horizon-mods.txt")
++            for key in ("base", "events"):
++                self.assertEqual(flags["mod." + key], "false")
+-- 
+2.56.1
+
+
+From ab81bbec32daf75b63c17236f2695892db2453dd Mon Sep 17 00:00:00 2001
+From: Codex <codex@localhost>
+Date: Mon, 14 Dec 2026 19:58:56 +0800
+Subject: [PATCH 5/5] Document Agent 2 integration, evidence, limitations and
+ regression results
+
+---
+ docs/porting/AGENT-2-RESULTS.md | 171 ++++++++++++++++++++++++++++++++
+ 1 file changed, 171 insertions(+)
+ create mode 100644 docs/porting/AGENT-2-RESULTS.md
+
+diff --git a/docs/porting/AGENT-2-RESULTS.md b/docs/porting/AGENT-2-RESULTS.md
+new file mode 100644
+index 0000000..9b59cbb
+--- /dev/null
++++ b/docs/porting/AGENT-2-RESULTS.md
+@@ -0,0 +1,171 @@
++# Herps 3.1 · Agent 2 handoff
++
++The supplied integrated snapshot identifies itself as `4dac48b3ecef28b0d9851af754eeae067543697d`.
++That Git object was unavailable locally. I extracted Herps-Agent-2-Start.zip
++(SHA-256 `4961a4aa187334d7c59e6b4ddb10c6c19af4daa2d0ea37550f5132200f4d77f9`)
++into a new repository. The local tag `agent2-base` points to
++`f5cb3ec0eeb985664087fbfb232879bdafaf04e4`. Original commit IDs are local.
++Applying the mail patch creates new IDs.
++
++| Milestone | Local commit |
++| --- | --- |
++| Model, texture and animation converter and walker fixture | `a755ad602d34796be3c73865f0a81f70ce37ec88` |
++| Dependency graph and reviewed Modrinth selection | `7bd30d898262931688a00583501f4ca4f7a7e41e` |
++| Studio workers and plugin reports | `5ee83b6c8585d363d892ccd1f8fc987df6f5b134` |
++| Compatibility inventory and integrated-profile regression | `abcdec909897d235897cd932f46d96f9417d2f6d` |
++
++The final documentation commit is identified by the last From line in the patch and the accompanying commit list.
++No changes were made to Agent 1's files, shared contract, installation paths, lock implementation or native runtime.
++No publication or deployment was performed.
++
++## Integration
++
++Start in a clean checkout containing the integrated base. Use a fresh branch.
++Do not reapply the earlier Workstream 3 patch. If a newer checkout contains conflicts,
++preserve its shared API and profile protections and review the conflicts before continuing.
++
++```sh
++git switch -c integration/agent-2 4dac48b3ecef28b0d9851af754eeae067543697d
++git am --whitespace=error /absolute/path/Herps-Agent-2.patch
++git diff --check 4dac48b3ecef28b0d9851af754eeae067543697d HEAD
++python3.12 -m venv ../agent2-env
++. ../agent2-env/bin/activate
++python -m pip install -r herps_launcher/requirements.txt
++python -m pip check
++export QT_QPA_PLATFORM=offscreen
++export HERPS_TEST_PORT_PACK=/absolute/path/to/trusted/horizon-port-pack
++python -m unittest discover -s tests -p test_port_lock.py
++python -m unittest discover -s tests -p 'test_javamods_*.py'
++python -m unittest discover -s tests -p 'test_conversion_*.py' -v
++python -m unittest discover -s tests -v
++```
++
++For a ZIP-only checkout, initialize and commit the clean extracted Herps-3.1 tree as in START-HERE.md,
++then run the git am and test steps above. Keep the repository root on Python's import path.
++Include ports.conversion in packaged builds. No new Python dependencies are required.
++
++## Renderer smoke input
++
++From the repository root, choose an unused output path.
++
++```sh
++python -m ports.conversion ports/conversion/walker ./walker-v1 \
++  --geometry assets/herps_test/geo/walker.geo.json \
++  --animation assets/herps_test/animations/walker.animation.json \
++  --model-id herps_test:walker --texture herps_test:entity/walker
++python -m ports.conversion.evidence > compatibility.json
++```
++
++The first command also accepts a bounded JAR path. Omit --animation for a static model.
++The walker test compares parsed model.json with docs/porting/contract/model-v1.json.
++Both local and JAR inputs yield byte-identical output trees. The original 32×32 PNG
++maps to assets/herps_test/textures/entity/walker.png and is copied without transcoding.
++Its SHA-256 is `328d80269fd4e0595aacb9833501bee4fbd93957a999212b4b471a1ffda7a7b9`.
++Read coverage.json separately for source hashes, omitted assets and Java indicators.
++
++For playback, check the leg at 0, 0.25, 0.5, 0.75 and 1 seconds for −20°, 0°, 20°, 0° and −20° on X.
++Preserve absolute pivots and cube origins, Y up, 16 units per block, top-left pixel UVs,
++additive local XYZ Euler degrees, then parent transforms. This is interpolation evidence only.
++The converter does not play animation or register an entity.
++
++## Studio workflow and boundaries
++
++- In Java Mods → Sources, select an imported mod and choose JAR models, or use Asset folder
++  on the directory containing assets/. Review the inventory and use Export model to choose
++  the geometry, explicit texture, optional animation file and model ID. Select a parent folder
++  for the new model-v1 directory. Existing output is refused.
++- Supported input is one minecraft:geometry entry with positive boxes, box UVs, named bones,
++  parent/pivot and bind rotation, plus time-keyed rotation vectors spanning each clip.
++  Source coordinates must already follow the stated contract. Clip IDs use the final dotted
++  name segment. Ambiguous names, unsupported transforms, expressions, per-face UVs and
++  non-linear interpolation stop export with a diagnostic. Java models and custom renderer
++  indicators are reported separately. No JAR or model folder is installed as a package.
++- Resolve dependencies retains offline folder inspection. Modrinth is optional and requires
++  confirmation. Enter a JSON object such as
++  `{"library":{"project":"ProjectID","version":"VersionID"}}`, replacing both with exact
++  Modrinth IDs. Include each approved transitive ID. Only missing required IDs are requested.
++  No version search, arbitrary descriptor URL, automatic optional fetch or silent fallback.
++  Review each side's graph. Unknown runtime versions and complex predicates remain unresolved.
++  Bare Maven versions are recommendations. The graph API accepts explicit runtime versions
++  for offline comparisons. Fabric provides aliases are checked for ambiguity.
++- Network access uses GET https://api.modrinth.com/v2/version/{id} and one primary JAR on
++  https://cdn.modrinth.com/data/{project}/versions/{version}/. Redirects are refused.
++  API responses are limited to 2 MiB, archives to 64 MiB each, and the selected dependency
++  set to 512 MiB. The 64-pin selection limit bounds traversal. Cached JARs under the selected
++  profile's java-mods/modrinth are rehashed against the API SHA-512 before reuse. Metadata
++  is re-requested on explicit online runs. The report retains source SHA-256 hashes.
++  A digest verifies bytes only. Cancellation is cooperative between reads and stages,
++  so an in-progress socket read, archive operation or backend call may finish first.
++  Already verified cache entries can remain. Downloads were tested with mocked responses.
++- Plugin map exports commands, permission declarations and static event candidates.
++  Event names, listener markers and annotations do not prove callback registration.
++  Detection is limited to 512 classes and 128 candidates per class with truncation flagged.
++  Dynamic and obfuscated behavior remains unresolved. Paper and Bukkit stay analysis-only.
++- Runtime still uses a separately reviewed lock with genuine .hmod inputs. Integrated
++  single-player uses one combined folder. The regression re-reads the stored lock, checks
++  disabled defaults for client/shared and server content and checks the active profile and
++  sentinel save. The installation lookup is mocked in this test.
++
++## Compatibility evidence
++
++I inspected docs/porting/source-requirements.json, preview03.lock.json, ports/README.md,
++ports/START-HERE.txt, the existing content and Cataclysm builders, and the Vantage HUD manifest.
++No original JARs or corresponding private Preview 03 packages were available for this run.
++All four original asset inventories are unknown. Zero original models or gameplay behaviors
++were verified. The following source predicates are preserved verbatim in compatibility.json.
++The builder descriptions refer to existing partial experiments. The tests use synthetic descriptors.
++
++| Source | Declared requirements | Available work and remaining validation |
++| --- | --- | --- |
++| AdventureZ 1.6.2+26.3 · Fabric | cloth-config2 >=26.3.159, fabric-api >=0.166.2+26.3, fabricloader >=0.20.1, java >=25, minecraft >=26.3 | Item and recipe builder. Verify entity geometry, animation, AI, drops and item actions. |
++| Stalwart Dungeons 1.2.8 · Forge | javafml [47,), minecraft [1.20.1] | Exact game conflict with 26.3. Structure and crafting builder. Verify registry migration, placement, rituals and encounters. |
++| Cataclysm 3.33 · NeoForge | curios [9.2.2+1.21.1,), javafml [4,), lionfishapi 3.1, minecraft 1.21.1, neoforge [21.1.0,) | Multipart layout code. The bare game declaration supplies no 26.3 compatibility evidence. Prior handoff reports an oversized source. Keep import limits. Verify boss animation, combat, equipment and dependencies. |
++| Vantage 0.2.0+mc26.3 · Fabric | fabric-api *, fabricloader >=0.19.5, java >=25, minecraft 26.3 | Independent vantage_hud 0.2.0 client implementation. Verify HUD layout, input, events and persistence. |
++
++The evidence command optionally accepts local JAR paths with the declared digests.
++It inventories readable assets without executing Java. No assumed GeckoLib content or gameplay parity.
++
++## Tests
++
++Python 3.12.14 on Linux x86-64, isolated environment, pinned requirements, Qt offscreen.
++The trusted local horizon-port-pack SHA-256 was
++`f11723d994de8ebed36bc3a979fabf2d85131cd983a6c0b6b0fb83ca008428ad`.
++
++| Check | Before | After |
++| --- | --- | --- |
++| pip check | clean | clean |
++| Shared API | 11 passed | 11 passed |
++| Java Mods | 138 passed | 149 passed |
++| Conversion | no suite | 5 passed |
++| Full discovery | 558 passed, 0 failed, 19 skipped | 574 passed, 0 failed, 19 skipped |
++
++The same 19 skips in both runs cover 12 PowerShell stack-repair tests, five Windows junction
++tests, one macOS AppleScript check and one optional APK integration. Native Windows/macOS,
++real provider responses, original-mod gameplay, rendering and multiplayer remain unverified.
++
++## Questions for Agent 1
++
++Can a future contract represent per-face UVs, per-cube pivots and rotations, scale/translation
++and non-linear keyframes? Until specified, the v1 exporter rejects these. Which native builds
++should receive the walker smoke test and the four original-runtime comparisons?
++
++## Changed files
++
++- herps_launcher/javamods/adapter.py
++- herps_launcher/javamods/graph.py
++- herps_launcher/javamods/metadata.py
++- herps_launcher/javamods/modrinth.py
++- herps_launcher/javamods/page.py
++- herps_launcher/javamods/plugins.py
++- herps_launcher/javamods/studio_dialogs.py
++- ports/conversion/__main__.py
++- ports/conversion/evidence.py
++- ports/conversion/model.py
++- ports/conversion/walker/assets/herps_test/animations/walker.animation.json
++- ports/conversion/walker/assets/herps_test/geo/walker.geo.json
++- ports/conversion/walker/assets/herps_test/textures/entity/walker.png
++- tests/test_conversion_evidence.py
++- tests/test_conversion_model.py
++- tests/test_javamods_providers.py
++- tests/test_javamods_ui.py
++- docs/porting/AGENT-2-RESULTS.md
+-- 
+2.56.1
+
