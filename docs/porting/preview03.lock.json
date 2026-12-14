@@ -1,0 +1,41 @@
+{
+  "game": "26.3",
+  "horizon": "7301f6fdd7f470b11317276e7a11b4dc615c137a",
+  "order": [
+    "adventurez",
+    "cataclysm",
+    "stalwart_dungeons",
+    "vantage_hud"
+  ],
+  "packages": {
+    "adventurez": {
+      "api": "0.2",
+      "requires": {},
+      "sha256": "b2eab9d076d5b45e00f543d3abb32c8b2ef34438d9f62086c82f390736670957",
+      "side": "both",
+      "version": "1.6.2+26.3"
+    },
+    "cataclysm": {
+      "api": "0.2",
+      "requires": {},
+      "sha256": "f86e08b0589834335067de5647c95f47360f4c7ed5c327131c903e2f7b78b17d",
+      "side": "both",
+      "version": "3.33"
+    },
+    "stalwart_dungeons": {
+      "api": "0.2",
+      "requires": {},
+      "sha256": "142d6263990f0188e459c9106aa43254396d187cf41829bc771eef3d8cf82864",
+      "side": "both",
+      "version": "1.2.8"
+    },
+    "vantage_hud": {
+      "api": "0.1",
+      "requires": {},
+      "sha256": "4e2caf0314a9adabb50b3fa066d140fa2316190f7974cefab724ad30ab7b735a",
+      "side": "client",
+      "version": "0.2.0"
+    }
+  },
+  "schema": 1
+}

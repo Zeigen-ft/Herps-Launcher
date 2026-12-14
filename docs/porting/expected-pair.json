@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "client": [
+    "adventurez",
+    "cataclysm",
+    "stalwart_dungeons",
+    "vantage_hud"
+  ],
+  "server": [
+    "adventurez",
+    "cataclysm",
+    "stalwart_dungeons"
+  ],
+  "shared": [
+    "adventurez",
+    "cataclysm",
+    "stalwart_dungeons"
+  ],
+  "status": "files_match",
+  "gameplay": "unverified"
+}
