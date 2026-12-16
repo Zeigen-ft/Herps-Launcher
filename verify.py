@@ -7,7 +7,7 @@ import json
 
 folder=Path("dist")
 original=folder/"Herps-Preview-3.1.0-x86_64-pc-windows-msvc.zip"
-package=folder/"Herps-Engine-3.1.0-R21-Windows-x64.zip"
+package=folder/"Herps-Engine-3.1.0-R21-Armor-Windows-x64.zip"
 with TemporaryDirectory() as tmp, ZipFile(original) as archive:
     if sorted(archive.namelist()) != ["horizon-client.exe", "runtime.json"] or archive.testzip():
         raise ValueError("Bad archive")
@@ -16,5 +16,10 @@ with TemporaryDirectory() as tmp, ZipFile(original) as archive:
     if manifest["abi"] != "herps-3.1-round19-v1":
         raise ValueError("Wrong ABI")
     print(json.dumps(check(binary, manifest["sha256"])))
+from bundle_armor import append
+append(original)
+with ZipFile(original) as package_zip:
+    if package_zip.testzip() or len(package_zip.namelist()) != 5:
+        raise ValueError("Invalid final package")
 original.rename(package)
-(folder/"engine.sha256").write_bytes(f"{core.digest(package)}  {package.name}\n".encode())
+(folder/"armor-engine.sha256").write_bytes(f"{core.digest(package)}  {package.name}\n".encode())

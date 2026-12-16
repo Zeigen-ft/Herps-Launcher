@@ -1208,6 +1208,10 @@ def main():
         if args.deer:
             integrate_deer(tree)
             integrate_gilded(tree)
+            import sys
+            sys.path.insert(0, str(ROOT))
+            from armor.install import install
+            install(tree, replace_once)
         else:
             # The render-only build has no extra Mob fields.
             replace_once(tree / "crates/horizon-client/src/game/herps_preview.rs",
