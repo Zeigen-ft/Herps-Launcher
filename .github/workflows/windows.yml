@@ -1,0 +1,50 @@
+name: Round 21 Windows engine
+on:
+  push:
+    branches: [build/r21-engine]
+permissions:
+  contents: read
+env:
+  PYTHONUTF8: '1'
+  RUSTUP_TOOLCHAIN: 1.95.0
+  RUSTFLAGS: '-C link-arg=/STACK:16777216'
+  CARGO_BUILD_JOBS: '3'
+  RUST_TEST_THREADS: '1'
+  HORIZON_NO_AUDIO: '1'
+  HORIZON_LAUNCHER_NO_SELF_UPDATE: '1'
+jobs:
+  engine:
+    runs-on: windows-2022
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: rustup toolchain install 1.95.0 --profile minimal
+      - run: python tools/stage_model_preview.py --native-content D:/h21
+      - run: cargo build --release --locked --manifest-path D:/h21/Cargo.toml -p horizon-client --features mods --bin horizon-client
+      - run: python -m tools.preview_bundle D:/h21/target/release dist
+      - run: python verify.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-engine
+          path: dist/*
+          if-no-files-found: error
+  publish:
+    needs: engine
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-engine
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c engine.sha256
+          test "$(gh release view v3.1.0-r21 -R "$GITHUB_REPOSITORY" --json isPrerelease -q .isPrerelease)" = true
+          gh release upload v3.1.0-r21 -R "$GITHUB_REPOSITORY" Herps-Engine-3.1.0-R21-Windows-x64.zip engine.sha256
