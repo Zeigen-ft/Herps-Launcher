@@ -1,0 +1,22 @@
+name: Attach verified Round 21 launcher
+on:
+  push:
+    branches: [release/r21-windows]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the Windows archive
+        run: |
+          echo '70bc2dc0c1822cd9084109c1c964d86727c2d48c4adf9f51a13ecf128000249b  Herps-Launcher-3.1.0-R21-Windows-x64.zip' | sha256sum -c -
+          unzip -tq Herps-Launcher-3.1.0-R21-Windows-x64.zip
+      - name: Publish experimental launcher
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v3.1.0-r21 --target "$GITHUB_SHA" --prerelease --latest=false --title 'Herps Launcher 3.1.0 — Round 21 Experimental (Windows x64)' --notes-file README.md Herps-Launcher-3.1.0-R21-Windows-x64.zip
