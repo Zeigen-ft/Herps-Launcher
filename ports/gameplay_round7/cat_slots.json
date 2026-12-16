@@ -1,0 +1,51 @@
+{
+  "layout": {
+    "feet": 1,
+    "hands": 2,
+    "head": 1,
+    "necklace": 1,
+    "rings": 2,
+    "waist": 1
+  },
+  "tags": {
+    "cataclysm:aptrgangr_head": [
+      "curios:head"
+    ],
+    "cataclysm:belt_of_beginner": [
+      "curios:waist"
+    ],
+    "cataclysm:belt_of_monstrosity": [
+      "curios:waist"
+    ],
+    "cataclysm:berserker_soul_amulet": [
+      "curios:necklace"
+    ],
+    "cataclysm:blazing_grips": [
+      "curios:hands"
+    ],
+    "cataclysm:chitin_claw": [
+      "curios:hands"
+    ],
+    "cataclysm:draugr_head": [
+      "curios:head"
+    ],
+    "cataclysm:kobolediator_skull": [
+      "curios:head"
+    ],
+    "cataclysm:ring_of_grudged": [
+      "curios:rings"
+    ],
+    "cataclysm:sticky_gloves": [
+      "curios:hands"
+    ],
+    "cataclysm:sturdy_boots": [
+      "curios:feet"
+    ],
+    "cataclysm:unbreakable_skull": [
+      "curios:talisman"
+    ],
+    "cataclysm:vitality_ankh": [
+      "curios:necklace"
+    ]
+  }
+}
