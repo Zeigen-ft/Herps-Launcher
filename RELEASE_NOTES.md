@@ -1,10 +1,10 @@
-# Herps Launcher 4.0.1 for Windows and Mac
+# Herps Launcher 4.0.2 for Windows and Mac
 
 [Mac installation](docs/HERPS-4.md#mac-installation) · [Windows installation](docs/HERPS-4.md#first-installation) · [Upgrade an existing installation](docs/HERPS-4.md#upgrade-from-an-older-version) · [Four mods](docs/HERPS-4.md#four-mods) · [Multiplayer](docs/HERPS-4.md#multiplayer) · [Troubleshooting](docs/HERPS-4.md#troubleshooting)
 
-[Download 4.0.1 and read the release notes](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.1)
+[Download 4.0.2 and read the release notes](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.2)
 
-Herps 4.0.1 adds a separate server copy for four-mod profiles and fixes villager boarding and dismounting on minecarts. [Hosting instructions](docs/HERPS-4.md#host-with-the-four-mods)
+Herps 4.0.2 adds a World Picker with recent worlds per profile, separate server copies for single-player saves and a destination preview. It retains the 4.0.1 game engines. [Hosting instructions](docs/HERPS-4.md#host-with-the-four-mods)
 
 ---
 

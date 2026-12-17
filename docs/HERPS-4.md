@@ -1,13 +1,13 @@
-# Herps Launcher 4.0.1 for Windows and Mac
+# Herps Launcher 4.0.2 for Windows and Mac
 
 [Mac installation](#mac-installation) · [Windows installation](#first-installation) · [Upgrade from an older version](#upgrade-from-an-older-version) · [Four mods](#four-mods) · [Multiplayer](#multiplayer) · [Troubleshooting](#troubleshooting)
 
 ## Mac installation
 
-[Mac Apple Silicon](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/Herps-Launcher-4.0.1-macOS-Apple-Silicon.dmg) · [Mac Intel](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/Herps-Launcher-4.0.1-macOS-Intel.dmg) · [Mac checksums](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/SHA256SUMS-macOS.txt)
+[Mac Apple Silicon](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.2/Herps-Launcher-4.0.2-macOS-Apple-Silicon.dmg) · [Mac Intel](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.2/Herps-Launcher-4.0.2-macOS-Intel.dmg) · [Mac checksums](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.2/SHA256SUMS.txt)
 
 1. Open **Apple menu → About This Mac**. For an M-series chip choose Apple Silicon. For an Intel processor choose Intel. Both builds target macOS 15 or later. They use ad hoc signatures and lack Apple notarization. Compare the DMG with the published checksum using `shasum -a 256`.
-2. Stop any server, close the game and back up `~/Library/Application Support/Herspers Minecraft` and any external worlds. Open the DMG, drag **Herps Launcher.app** into Applications and eject the image. Herps 4.0.1 includes the game, mod tools and Metal support in one app.
+2. Stop any server, close the game and back up `~/Library/Application Support/Herspers Minecraft` and any external worlds. Open the DMG, drag **Herps Launcher.app** into Applications and eject the image. Herps 4.0.2 includes the game, mod tools and Metal support in one app.
 3. Open Herps Launcher and select your profile. For first-time setup, run Minecraft Java Edition 26.3 once in the official launcher. Install JDK 25 and choose **Game setup**. The default folder is `~/Library/Application Support/minecraft`. If prompted, select the JDK bundle or its `Contents/Home` folder.
 4. For the optional [four mods](#four-mods), use your original JARs on each computer. For [multiplayer](#multiplayer), connect Tailscale. On Mac, **Host performance server** uses the bundled engine and asks for the world and port. Keep Terminal open and type `stop` to save. Modded copies live under `~/Library/Application Support/Herspers Minecraft/servers`.
 
@@ -17,10 +17,10 @@ Choose **one** download for Windows 10 or 11 on a 64-bit Intel or AMD PC.
 
 | Download | How to open it |
 | --- | --- |
-| [Windows installer](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/Herps-4.0.1-Windows-x64-Setup.exe) (recommended) | Run Setup. The desktop shortcut is optional. Open **Herps Launcher 4** from Start. |
-| [Portable ZIP](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/Herps-4.0.1-Windows-x64-Portable.zip) | Right-click the ZIP, choose **Extract All**, then open **Herps 4 → Herps Launcher.exe**. Keep the folder together. |
+| [Windows installer](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.2/Herps-4.0.2-Windows-x64-Setup.exe) (recommended) | Run Setup. The desktop shortcut is optional. Open **Herps Launcher 4** from Start. |
+| [Portable ZIP](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.2/Herps-4.0.2-Windows-x64-Portable.zip) | Right-click the ZIP, choose **Extract All**, then open **Herps 4 → Herps Launcher.exe**. Keep the folder together. |
 
-The Windows files are unsigned. Download them from the [4.0 release page](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.1). To verify a download, run `Get-FileHash` on it in PowerShell and compare the SHA-256 value with [SHA256SUMS.txt](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/SHA256SUMS.txt). The automatic source archives are for developers.
+The Windows files are unsigned. Download them from the [4.0 release page](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.2). To verify a download, run `Get-FileHash` on it in PowerShell and compare the SHA-256 value with [SHA256SUMS.txt](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.2/SHA256SUMS.txt). The automatic source archives are for developers.
 
 ## First installation
 
@@ -39,9 +39,9 @@ Use these steps for Felled, 2.0, 3.0, 3.1 and 4.0.0, including Round 21 and 22 p
 
 1. Type `stop` in any running server console and wait for it to close. Exit the game and launcher.
 2. Press **Win + R**, enter `%LOCALAPPDATA%\Herspers Minecraft`, and press Enter. Copy that folder to a separate backup location. Back up any server worlds kept elsewhere too.
-3. Run 4.0.1 Setup to update Herps 4. Portable users should extract the ZIP into a new folder. Keep older engine, kit and model folders where they are. Existing profiles may still refer to them.
+3. Run 4.0.2 Setup to update Herps 4. For a default, unchanged Windows 4.0.1 installation, you can instead extract the [small update](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.2/Herps-4.0.2-Windows-x64-Update.zip) and run **Install.cmd**. Keep **Restore.cmd** for rollback. Portable users should extract the ZIP into a new folder. Keep older engine, kit and model folders where they are. Existing profiles may still refer to them.
 4. Open **Herps Launcher 4**. On **Home**, check the version and select your existing profile. If resources are already prepared, press **Play**. If preparation fails, follow steps 3–6 under [First installation](#first-installation).
-5. Check that your worlds appear before opening an important save. If the launcher still points to an older portable game, select the bundled 4.0.1 game folder in Settings to use the minecart fix.
+5. Check that your worlds appear before opening an important save. If the launcher still points to an older portable game, select the bundled 4.0.2 game folder in Settings to use the minecart fix.
 
 For the earlier Felled graphics settings, choose **Settings → Felled preset → Save settings**. This selects 1280 × 720, 16 chunks and Vulkan. If you want to keep your existing graphics settings, skip this step.
 
@@ -87,10 +87,11 @@ Use an empty rideable minecart on rails. Move it into contact with an awake vill
 
 ### Host a game
 
-1. Choose **Host regular server** for the standard server. For an existing performance server copy, use **Configure performance server** first.
-2. On Windows, for the performance program folder, select the bundled `performance-server` directory containing `OPTIMIZED-SERVER.txt`. For the world, select the folder containing `level.dat`. Its parent must contain `server.properties` with `level-name` matching the world folder name. For example, if the line reads `level-name=world`, select `world` itself.
-3. Confirm the port, normally `25565`, and choose **Host performance server**. Review the world path before approving. Run only one host on a given port.
-4. Wait for the server to finish starting. Share the host's Tailscale IPv4 address and port privately. Keep the console open. When finished, type `stop` and wait for the world to save.
+1. Use **Host regular server** for the standard host. To select a world, open **Multiplayer → Host performance server · Choose world…**. Stop the previous server before switching.
+2. Choose a recent world, a server world or a save from the active profile. Use **Browse** for another folder containing `level.dat`. For a dedicated server, select the world folder named by `level-name` in its parent’s `server.properties`.
+3. Check the port (usually `25565`) and save path. **Host in place** updates the selected server world. **Copy once and host separately** creates a dedicated copy. Choose the same original folder and profile later to **Resume server copy**. Progress on a separate copy stays there.
+4. Review the Minecraft EULA if prompted. Select **Start server** and wait for **Done**. For a new private copy, enter `whitelist add PlayerName` in the console for each player, including yourself. Only allow trusted Tailscale peers. Offline names are unauthenticated.
+5. Share the address and port privately. Keep the console open. Type `stop` and wait for shutdown before choosing another world.
 
 ### Join a game
 
