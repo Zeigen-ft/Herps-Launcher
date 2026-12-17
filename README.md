@@ -1,23 +1,20 @@
-# Herspers Minecraft Launcher
+# Herps Launcher 4.0.0
 
-**Herps Launcher 0.1.0 — prerelease candidate**
+[**Download Windows Setup**](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.0/Herps-4.0.0-Windows-x64-Setup.exe) · [Portable ZIP and release notes](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.0)
 
-The official launcher home is **[Zeigen-ft/Herps-Launcher](https://github.com/Zeigen-ft/Herps-Launcher)**.
-This unofficial desktop launcher manages the native Rust Minecraft client,
-profiles, saves, supported native content and passive Java-mod inspection.
-The game integration currently targets **Minecraft Java Edition 26.3 resources**.
-It is not the official Minecraft launcher or a universal Forge/Fabric launcher.
+## Start here
 
-**Start here:** [Quick start](QUICK_START.md) · [Complete installation guide](INSTALLATION.md)
+- [New users — install and play](docs/HERPS-4.md#first-installation)
+- [Existing users — back up and upgrade](docs/HERPS-4.md#upgrade-from-an-older-version)
+- [Set up the four mods](docs/HERPS-4.md#four-mods) · [Host or join a game](docs/HERPS-4.md#multiplayer) · [Troubleshooting](docs/HERPS-4.md#troubleshooting)
 
-[Downloads and release notes](https://github.com/Zeigen-ft/Herps-Launcher/releases) ·
-[CI builds](https://github.com/Zeigen-ft/Herps-Launcher/actions/workflows/herps-launcher.yml) ·
-[Prepared release notes](RELEASE_NOTES.md) · [Known limits](docs/HERPS-SUPPORT.md)
+Herps 4.0 runs on Windows 10 and 11 x64 and uses your own Minecraft Java Edition 26.3 files. First-time preparation requires JDK 25. The launcher includes the conversion tools. The four optional mod ports are partial.
 
-Until the owner publishes a prerelease, use the exact successful destination CI
-artifacts recorded in [migration/release preparation](docs/migration/README.md).
-The repository is currently private: downloads require repository access. This
-migration does not change visibility, create a release or create a tag.
+[4.0 source](https://github.com/Zeigen-ft/Herps-Launcher/tree/v4.0.0/desktop) · [macOS downloads for 3.0](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v3.0.0)
+
+## Earlier launcher documentation
+
+The sections below describe the original 0.1.0 code on this branch. See the [4.0 user guide](docs/HERPS-4.md) for the current Windows release.
 
 ## What is included
 

@@ -1,0 +1,93 @@
+# Herps Launcher 4.0.0 for Windows
+
+[First installation](#first-installation) · [Upgrade from an older version](#upgrade-from-an-older-version) · [Four mods](#four-mods) · [Multiplayer](#multiplayer) · [Troubleshooting](#troubleshooting)
+
+Choose **one** download for Windows 10 or 11 on a 64-bit Intel or AMD PC.
+
+| Download | How to open it |
+| --- | --- |
+| [Windows installer](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.0/Herps-4.0.0-Windows-x64-Setup.exe) (recommended) | Run Setup. The desktop shortcut is optional. Open **Herps Launcher 4** from Start. |
+| [Portable ZIP](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.0/Herps-4.0.0-Windows-x64-Portable.zip) | Right-click the ZIP, choose **Extract All**, then open **Herps 4 → Herps Launcher.exe**. Keep the folder together. |
+
+The Windows files are unsigned. Download them from the [4.0 release page](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.0). To verify a download, run `Get-FileHash` on it in PowerShell and compare the SHA-256 value with [SHA256SUMS.txt](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.0/SHA256SUMS.txt). The automatic source archives are for developers. Mac users can find Intel and Apple Silicon builds on the [3.0 release page](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v3.0.0).
+
+## First installation
+
+Herps uses your own Minecraft Java Edition files. You can play without mods or Tailscale. Herps includes Python and the conversion tools, so you can skip the old build kits and Rust installation.
+
+1. In the [official Minecraft Launcher](https://www.minecraft.net/download), install and run **Java Edition 26.3** once. Wait for the title screen and close the game.
+2. Install a [Windows x64 JDK 25](https://adoptium.net/temurin/releases/?version=25&os=windows&arch=x64&package=jdk). Choose **JDK** so the installation includes the Java compiler.
+3. Open Herps using one download above. If setup does not start automatically, choose **Home → Game setup**.
+4. If asked, select the folder containing `versions`, `libraries` and `assets`. The usual location is `%APPDATA%\.minecraft`. If asked for Java, choose the JDK folder containing `bin\javac.exe`.
+5. Choose **Download from Mojang** or **Choose server.jar** to use your own original 26.3 server JAR. Leave it unextracted. Herps verifies this file and uses it to prepare resources. This step does not start a server.
+6. Wait for the ready message, then select **Home → Play**. Start a new single-player world to check the installation.
+
+## Upgrade from an older version
+
+Use these steps for Felled, 2.0, 3.0 and 3.1, including Round 21 and 22 profiles.
+
+1. Type `stop` in any running server console and wait for it to close. Exit the game and launcher.
+2. Press **Win + R**, enter `%LOCALAPPDATA%\Herspers Minecraft`, and press Enter. Copy that folder to a separate backup location. Back up any server worlds kept elsewhere too.
+3. Install 4.0 alongside the previous version. Keep older engine, kit and model folders where they are. Existing profiles may still refer to them.
+4. Open **Herps Launcher 4**. On **Home**, check the version and select your existing profile. If resources are already prepared, press **Play**. If preparation fails, follow steps 3–6 under [First installation](#first-installation).
+5. Check that your worlds appear before opening an important save. To return to your old setup, close 4.0 and reopen the previous launcher. Both versions use the same profile data.
+
+For the earlier Felled graphics settings, choose **Settings → Felled preset → Save settings**. This selects 1280 × 720, 16 chunks and Vulkan. If you want to keep your existing graphics settings, skip this step.
+
+## Four mods
+
+**Optional.** If you already have a working mod profile, select it on Home. Running setup again creates another profile.
+
+1. Put the three exact original JARs together in one folder, such as `D:\HERPS MODS`. Keep them unextracted. Setup checks the file contents, so renaming a different build will not work.
+
+   | Mod | Original file |
+   | --- | --- |
+   | AdventureZ | `adventurez-fabric-1.6.2-26.3.jar` |
+   | Stalwart Dungeons | `stalwart-dungeons-1.20.1-1.2.8.jar` |
+   | L_Ender's Cataclysm | `L_Ender's Cataclysm 1.21.1-3.33.jar` |
+
+2. Select **Home → Set up four mods**. Review the permissions and confirm. Choose the folder containing all three files. Herps includes its own Vantage HUD adaptation.
+3. Wait for setup to finish. Herps selects a new profile such as `herps4` or `herps4_2`, installs the locked packages and selects the matching engine automatically. Keep the converted files private.
+4. Press **Play** and create a **new** Creative world with commands enabled and Normal difficulty. Press **V** to toggle the HUD. Check the Creative inventory for the three content mods.
+5. To test creatures, stand in an open area and run one command at a time. Move to a different spot between tests.
+
+   ```mcfunction
+   /place template adventurez:practice/deer ~5 ~ ~
+   /place template stalwart_dungeons:practice/giddy_blaze ~5 ~ ~
+   /place template stalwart_dungeons:practice/reinforced_blaze ~5 ~ ~
+   ```
+
+These are partial native conversions. Some creatures use substitutes, some Java abilities are missing, and some helmet details are simplified. Keep Litematica on a separate profile. To leave the mod setup, close the game and select your previous profile on Home.
+
+## Multiplayer
+
+Install [Tailscale](https://tailscale.com/download/windows) on both PCs. Connect them to the same private network and allow access between them. On each PC choose **Multiplayer → Refresh Tailscale status**. Start with compatible unmodded profiles and a test world. Dedicated multiplayer with all four mods remains unverified.
+
+### Host a game
+
+1. Choose **Host regular server** for the standard server. For an existing performance server copy, use **Configure performance server** first.
+2. For the performance program folder, select the bundled `performance-server` directory containing `OPTIMIZED-SERVER.txt`. For the world, select the folder containing `level.dat`. Its parent must contain `server.properties` with `level-name` matching the world folder name. For example, if the line reads `level-name=world`, select `world` itself.
+3. Confirm the port, normally `25565`, and choose **Host performance server**. Review the world path before approving. Run only one host on a given port.
+4. Wait for the server to finish starting. Share the host's Tailscale IPv4 address and port privately. Keep the console open. When finished, type `stop` and wait for the world to save.
+
+### Join a game
+
+1. On **Multiplayer**, enter the host's address and port in **Host address**, for example `100.80.12.34:25565`. Replace the example with the host's actual address.
+2. Enter your own **In-Game Player Name** and choose **Save player name**. Keep using the same name to retain progress on private offline servers.
+3. Select **Join**.
+
+## Troubleshooting
+
+| Symptom | What to try |
+| --- | --- |
+| Setup cannot find Minecraft | Run Java Edition 26.3 in the official launcher. Check for `versions\26.3\26.3.jar` inside the selected folder. |
+| Java cannot be found | Install the x64 JDK 25, reopen Herps and select the folder above `bin`. |
+| Server JAR download failed | Repeat **Game setup** and select **Choose server.jar** with the original 26.3 server JAR. |
+| Game folder moved | Open **Settings → Felled preset → Save settings** or use **Find installation** to select the existing game folder. |
+| Old worlds missing | Check the profile on Home. **Clean startup** uses a separate game directory. Return to the original profile and use normal **Play**. |
+| Mods missing or wrong version | Check the three builds above. Choose the generated profile and use **Play**. Avoid importing the same mods twice. |
+| Launch fails with mods | Try **Clean startup** to isolate the issue. Keep modded saves in their original profile. |
+| Low frame rate | Try the Felled preset, or reduce render distance under Settings. |
+| Cannot join | Check the host console, Tailscale status, address, port and matching package versions. |
+
+For help, open **Settings → Open launcher data**. Check `setup-4.log` for resource preparation, `four-pack.log` for conversion, or **Home → Live Game Log** for gameplay. Share only relevant error lines after removing private information.
