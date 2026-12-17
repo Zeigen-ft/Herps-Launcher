@@ -14,7 +14,7 @@ class Worlds(unittest.TestCase):
         self.addCleanup(fixture.doCleanups)
         fixture.setUp()
         self.app = fixture.app
-        self.server = fixture.world
+        self.server = fixture.world.resolve()
         self.a = self.app.game/'saves'/'Survival'
         self.b = self.app.support/'External'/'Survival'
         for path, data in [(self.a,b'one'),(self.b,b'two')]:
