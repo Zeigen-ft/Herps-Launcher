@@ -816,11 +816,25 @@ class Launcher:
                 args[args.index("--game-dir") + 1] = str(clean_game)
             else:
                 clean_game = self.game
+            monitor = None
+            if getattr(self, 'record_next', False):
+                from .live_diagnostics import Monitor
+                trace = bool(env.get("HERPS_MODEL_PREVIEW_DIR"))
+                if trace:
+                    env["HERPS_LATENCY_TRACE"] = "1"
+                else:
+                    env["HORIZON_SPIKES"] = "0"
+                monitor = Monitor(self.state / "diagnostics" / log_path.with_suffix(".json").name, trace)
             self.log_stream = log_path.open("wb")
             self.session = {"started": time.time(), "profile": self.config["profile"], "log": str(log_path), "clean": clean}
             json_write(self.pending_file, self.session)
-            self.child = subprocess.Popen(args, cwd=clean_game, env=env, stdout=self.log_stream, stderr=subprocess.STDOUT,
+            self.child = subprocess.Popen(args, cwd=clean_game, env=env, stdout=subprocess.PIPE if monitor else self.log_stream, stderr=subprocess.STDOUT,
                                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            self.recording = monitor is not None
+            if monitor:
+                self.monitor = monitor
+                self.record_next = False
+                monitor.start(self.child, self.log_stream)
             self.session["pid"] = self.child.pid
             json_write(self.pending_file, self.session)
         except Exception:
@@ -834,6 +848,10 @@ class Launcher:
         if not self.child or self.child.poll() is None:
             return None
         code = self.child.returncode
+        if getattr(self, 'recording', False):
+            if not self.monitor.finished(code):
+                return None
+            self.recording = False
         self.log_stream.close()
         self.session.update(exit_code=code, finished=time.time())
         history = self.state / "activity.json"

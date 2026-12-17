@@ -106,7 +106,7 @@ class Window(QMainWindow):
         sidebar.addWidget(edition)
         self.pages = QStackedWidget()
         self.nav = []
-        for index, name in enumerate(("Home", "Mods", "Java Mods", "Modpacks", "Shaders", "Multiplayer", "Settings")):
+        for index, name in enumerate(("Home", "Mods", "Java Mods", "Modpacks", "Shaders", "Multiplayer", "Settings", "Live Diagnostics")):
             button = QPushButton(name)
             button.setObjectName("nav")
             button.setCheckable(True)
@@ -134,6 +134,8 @@ class Window(QMainWindow):
         self.shaders_page()
         self.multiplayer_page()
         self.settings_page()
+        from .diagnostics_page import Dashboard
+        self.diagnostics = Dashboard(self)
         self.navigate(0)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
@@ -1091,6 +1093,7 @@ class Window(QMainWindow):
             return
         try:
             code = self.launcher.poll()
+            self.diagnostics.refresh()
             if code is not None:
                 self.statusBar().showMessage(f"Game exited with code {code}. You can play again. Logs saved in {self.launcher.state}")
                 self.refresh()
