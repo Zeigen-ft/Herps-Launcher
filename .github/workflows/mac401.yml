@@ -49,11 +49,15 @@ jobs:
           hdiutil detach "$RUNNER_TEMP/base"
       - name: Retrieve native engine pair
         run: |
-          gh run watch 49999522281 --interval 45 --exit-status
           for variant in mac preview; do
-            gh run download 49999522281 -n "${{ matrix.runner }}-$variant" -D inputs
+            for attempt in {1..60}; do
+              if gh run download 49999522281 -n "${{ matrix.runner }}-$variant" -D "inputs/$variant-$attempt"; then
+                break
+              fi
+              sleep 45
+            done
             mkdir "$variant"
-            tar xzf "inputs/$variant.tgz" -C "$variant"
+            tar xzf "inputs/$variant-$attempt/$variant.tgz" -C "$variant"
           done
       - name: Assemble, sign and verify installed app
         run: python mac401/package.py
