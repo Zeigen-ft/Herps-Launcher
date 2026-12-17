@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 from prepare_upstream import ROOT, prepare
-from stage_model_preview import replace_once
+from stage_model_preview import replace_once, integrate_latency
 
 
 def stage(variant, destination):
@@ -33,6 +33,12 @@ def stage(variant, destination):
     }""")
     subprocess.run(["git", "apply", "--whitespace=nowarn",
                     str(ROOT / "patches/villager-minecart.patch")], cwd=destination, check=True)
+    if variant != "preview":
+        integrate_latency(destination / "crates/horizon-client/src")
+    subprocess.run(["git", "apply", "--whitespace=nowarn",
+                    str(ROOT / "patches" / (f"engine403-{variant}.patch"
+                        if variant in ("felled", "performance-server") else "engine403.patch"))],
+                   cwd=destination, check=True)
 
 
 if __name__ == "__main__":

@@ -14,10 +14,12 @@ fn origin() -> Option<&'static Instant> {
 
 pub fn mark(label: &'static str, conn: u32, seq: i32, value: i32) {
     if let Some(t) = origin() {
+        let before = Instant::now();
         eprintln!(
             "HERPS6 {} {label} {conn} {seq} {value}",
             t.elapsed().as_micros()
         );
+        COST.fetch_add(before.elapsed().as_micros() as u32, Ordering::Relaxed);
     }
 }
 
@@ -100,5 +102,51 @@ mod tests {
             }
             assert_eq!(a.replace(previous), Some((7, 12)));
         });
+    }
+}
+
+pub fn enabled() -> bool { origin().is_some() }
+pub fn duration(label: &'static str, d: std::time::Duration) {
+    mark(label, 0, 0, d.as_micros().min(i32::MAX as u128) as i32);
+}
+use std::sync::{Arc,Mutex,atomic::{AtomicU32,Ordering}};
+static COST: AtomicU32 = AtomicU32::new(0);
+pub fn overhead() {
+    mark("trace_us", 0, 0, COST.swap(0, Ordering::Relaxed) as i32);
+}
+
+#[derive(Clone,Default)]
+pub struct Queue(pub u32, Arc<Mutex<std::collections::VecDeque<Instant>>>);
+thread_local! {
+    static READER: std::cell::RefCell<Option<Queue>> = const { std::cell::RefCell::new(None) };
+}
+impl Queue {
+    pub fn new(local: bool) -> Self {
+        static NEXT: AtomicU32 = AtomicU32::new(1);
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        mark("session", id, 403, local as i32);
+        Self(id, Default::default())
+    }
+    pub fn install(self) {
+        if enabled() { READER.with(|r| *r.borrow_mut() = Some(self)); }
+    }
+    pub fn arriving(sequence: Option<i32>) {
+        if !enabled() { return; }
+        READER.with(|r| {
+            if let Some(q) = r.borrow().as_ref() {
+                if let Some(seq) = sequence { mark("ack_read", q.0, seq, 0); }
+                q.1.lock().unwrap().push_back(Instant::now());
+            }
+        });
+    }
+    pub fn drained(&self, count: usize, capacity: usize) {
+        if !enabled() { return; }
+        let mut q = self.1.lock().unwrap();
+        let age = q.front().map(|t| t.elapsed()).unwrap_or_default();
+        let depth = q.len();
+        for _ in 0..count { q.pop_front(); }
+        drop(q);
+        mark("net_depth", self.0, (depth>capacity) as i32, depth.min(capacity) as i32);
+        duration("oldest_us", age);
     }
 }

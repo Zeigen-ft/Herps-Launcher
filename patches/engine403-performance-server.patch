@@ -1,0 +1,512 @@
+diff --git a/crates/horizon-client-render/src/streaming.rs b/crates/horizon-client-render/src/streaming.rs
+index 0f39daf..d3b7d47 100644
+--- a/crates/horizon-client-render/src/streaming.rs
++++ b/crates/horizon-client-render/src/streaming.rs
+@@ -693,7 +693,9 @@ impl Streaming {
+                                     Done::Lit(x, z, light_chunk(&borrow(&region), &light, sky), seq)
+                                 }
+                                 Job::Mesh(x, sy, z, region, seq, settings) => {
+-                                    let probe = crate::spans::enabled().then(std::time::Instant::now);
++                                    static TRACE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++                                    let trace = *TRACE.get_or_init(|| std::env::var("HERPS_LATENCY_TRACE").as_deref() == Ok("1"));
++                                    let probe = (trace || crate::spans::enabled()).then(std::time::Instant::now);
+                                     let context = shared.context.read().unwrap().clone();
+                                     let visibility = match faces.take() {
+                                         Some((tables, visibility))
+@@ -724,6 +726,9 @@ impl Streaming {
+                                     );
+                                     mesh.sort_solid();
+                                     faces = Some((context.tables.clone(), mesher.visibility));
++                                    if trace && let Some(start) = probe {
++                                        MESH_PEAK.fetch_max(start.elapsed().as_micros() as usize, std::sync::atomic::Ordering::Relaxed);
++                                    }
+                                     if let Some(start) = probe
+                                         && start.elapsed().as_millis() >= 50
+                                         && last_mesh_report.is_none_or(|t| t.elapsed().as_secs() >= 10)
+@@ -1118,6 +1123,10 @@ impl Streaming {
+     pub fn is_meshing(&self, section: (i32, i32, i32)) -> bool {
+         self.meshing.contains_key(&section)
+     }
++    pub fn mesh_count(&self) -> usize { self.meshing.len() }
++    pub fn take_mesh_peak(&self) -> usize {
++        MESH_PEAK.swap(0, std::sync::atomic::Ordering::Relaxed)
++    }
+     pub fn pending(&self) -> usize {
+         self.shared.queue.lock().unwrap().len()
+     }
+@@ -1559,12 +1568,16 @@ impl Streaming {
+         // jobs went stale long before a worker reached them (#3629). What
+         // stays dirty is asked for again, from the current centre, as
+         // capacity frees; `requeue` then has a small queue to keep close.
+-        let room = (self.threads.len() * 32).saturating_sub(self.meshing.len());
++        let mut room = (self.threads.len() * 16).min(128).saturating_sub(self.meshing.len());
+         nearest_first(&mut candidates, room);
+         for (_, x, z, sections) in candidates {
+             let Some(region) = Self::region(world, x, z) else {
+                 continue;
+             };
++            // Admit whole columns so no dirty sections are lost. At most
++            // one column of overshoot, independent of render distance.
++            if room == 0 { break; }
++            room = room.saturating_sub(sections.iter().count());
+             world.dirty_sections.take_column(x, z);
+             for sy in sections.iter().map(|sy| sy as i32) {
+                 let first = self.meshed.insert((x, z));
+@@ -3193,3 +3206,5 @@ mod cover_tests {
+         }
+     }
+ }
++
++static MESH_PEAK: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+diff --git a/crates/horizon-client/src/game.rs b/crates/horizon-client/src/game.rs
+index 9efe646..2016eeb 100644
+--- a/crates/horizon-client/src/game.rs
++++ b/crates/horizon-client/src/game.rs
+@@ -6390,7 +6390,6 @@ impl Game<'_> {
+         self.with_level(|b, level, ticks| b.notify_written(level, ticks, position, flags));
+     }
+     fn tick(&mut self) -> Result<()> {
+-        let _tick = horizon_client::herps_trace::tick();
+         if self.agent.hold_server {
+             return Ok(());
+         }
+@@ -14866,6 +14865,7 @@ impl Game<'_> {
+             let g = &self.settings.horizon;
+             let mobile_uploads =
+                 cfg!(target_os = "android") && self.options.execution_role.is_client();
++            let upload_probe = horizon_client::herps_trace::enabled().then(Instant::now);
+             if !uploads.is_empty() || !self.pending_uploads.is_empty() {
+                 // Horizon's chunk-update and upload budgets: the nearest
+                 // sections go first, the rest wait for later frames; a newer
+@@ -14918,6 +14918,14 @@ impl Game<'_> {
+                 });
+                 self.streaming.free(spent);
+             }
++            if let Some(t) = upload_probe {
++                use horizon_client::herps_trace as trace;
++                trace::duration("upload_us", t.elapsed());
++                trace::duration("gpu_wait_us", renderer.last_wait);
++                trace::mark("mesh_depth", 0, 0, self.streaming.mesh_count() as i32);
++                trace::mark("upload_depth", 0, 0, self.pending_uploads.len() as i32);
++                trace::mark("mesh_us", 0, 0, self.streaming.take_mesh_peak() as i32);
++            }
+             if self.settings.horizon.visited_lod {
+                 renderer.remove_visited_columns(unloaded.iter().map(|c| (c.x, c.z)));
+             } else {
+@@ -16407,7 +16415,13 @@ impl ApplicationHandler for Game<'_> {
+                     self.tick_world_icon();
+                     let ticked = Instant::now();
+                     let rendered = self.render()?;
+-                    if rendered { horizon_client::herps_trace::mark("frame", 0, 0, 0); }
++                    if rendered && horizon_client::herps_trace::enabled() {
++                        use horizon_client::herps_trace as trace;
++                        trace::mark("frame", 0, self.settings.render_distance as i32, self.settings.simulation_distance as i32);
++                        trace::mark("state", 0, self.focused as i32, self.pause as i32);
++                        trace::duration("render_us", ticked.elapsed());
++                        trace::overhead();
++                    }
+                     self.apply_cursor_icon();
+                     if let Some(threshold) = self.options.spikes
+                         && let Some(r) = self.renderer.as_ref()
+diff --git a/crates/horizon-client/src/game/levels.rs b/crates/horizon-client/src/game/levels.rs
+index cfa220f..3a805b5 100644
+--- a/crates/horizon-client/src/game/levels.rs
++++ b/crates/horizon-client/src/game/levels.rs
+@@ -470,6 +470,7 @@ impl Game<'_> {
+         paused: bool,
+         record: impl FnOnce(f32, Option<f32>, Vec<horizon_client::spans::Span>),
+     ) -> Result<()> {
++        let _tick = horizon_client::herps_trace::tick();
+         if self.options.spikes.is_none() && !horizon_client::spans::enabled() {
+             return self.tick_server(paused);
+         }
+diff --git a/crates/horizon-client/src/game/remote.rs b/crates/horizon-client/src/game/remote.rs
+index 7aadc11..e2f4872 100644
+--- a/crates/horizon-client/src/game/remote.rs
++++ b/crates/horizon-client/src/game/remote.rs
+@@ -493,6 +493,8 @@ pub(super) struct Remote {
+     chunk_center: (i32, i32),
+     /// Received events a frame left for the next one, in order, and when
+     /// the oldest of them first waited (`poll_remote`).
++    batch_started: Option<Instant>,
++    batch_rate: f32,
+     backlog: VecDeque<Received>,
+     backlog_since: Option<Instant>,
+     last_queue_report: Option<Instant>,
+@@ -520,6 +522,28 @@ const BACKLOG_LIMIT: Duration = Duration::from_millis(50);
+ // Includes decoder jobs and completed columns pending ordered insertion.
+ const REMOTE_EVENT_WINDOW: usize = 32;
+ 
++// Keep the staging bound independent of throughput. Never overtake a column.
++fn refill_allowed(processed: usize, elapsed: Duration) -> bool {
++    processed < 8 * REMOTE_EVENT_WINDOW && elapsed < Duration::from_millis(2)
++}
++
++fn terrain_rate(previous: f32, size: i32, elapsed: Duration, pressure: bool) -> f32 {
++    // Target half a tick of work. Cut fast, probe upwards by one column.
++    let measured = size.max(1) as f32 * 0.025 / elapsed.as_secs_f32().max(0.001);
++    let ceiling = if pressure { previous * 0.5 } else { previous + 1.0 };
++    measured.min(ceiling).clamp(1.0, 12.0)
++}
++
++#[test]
++fn terrain_feedback_and_fifo_limits() {
++    assert_eq!(terrain_rate(8., 8, Duration::from_millis(100), false), 2.);
++    assert_eq!(terrain_rate(8., 8, Duration::ZERO, true), 4.);
++    assert_eq!(terrain_rate(4., 8, Duration::ZERO, false), 5.);
++    assert!(!refill_allowed(256, Duration::ZERO));
++    assert!(!refill_allowed(32, Duration::from_millis(2)));
++    assert!(refill_allowed(32, Duration::ZERO));
++}
++
+ fn chunk_frame_budget(overdue: bool) -> Duration {
+     if overdue {
+         Duration::from_millis(4)
+@@ -905,6 +929,8 @@ impl Game<'_> {
+             clock_partial: 0.0,
+             clock_game_time: 0,
+             chunk_center: (0, 0),
++            batch_started: None,
++            batch_rate: 4.0,
+             backlog: VecDeque::new(),
+             backlog_since: None,
+             last_queue_report: None,
+@@ -1030,7 +1056,7 @@ impl Game<'_> {
+ 
+     pub(super) fn send(&self, packet: S) {
+         if let Some(r) = &self.remote {
+-            horizon_client::herps_trace::packet("intent", 0, &packet);
++            horizon_client::herps_trace::packet("intent", r.session.trace_id, &packet);
+             r.session.send(packet);
+         }
+     }
+@@ -1488,22 +1514,8 @@ impl Game<'_> {
+             return Ok(());
+         };
+         let mut events = std::mem::take(&mut r.backlog);
+-        // Chunk packets start decoding now; the frame that reaches one in
+-        // order inserts its column.
+-        for event in r
+-            .session
+-            .poll_limit(REMOTE_EVENT_WINDOW.saturating_sub(events.len()))
+-        {
+-            events.push_back(match event {
+-                Event::Packet(p) if matches!(*p, C::LevelChunkWithLight(_)) => {
+-                    match r.decoder.submit(r.chunk_format.clone(), p) {
+-                        None => Received::Chunk(r.chunk_format.clone()),
+-                        Some(p) => Received::Event(Event::Packet(p)),
+-                    }
+-                }
+-                event => Received::Event(event),
+-            });
+-        }
++        let drain = Instant::now();
++        r.stage_events(&mut events);
+         let overdue = r
+             .backlog_since
+             .is_some_and(|since| since.elapsed() >= BACKLOG_LIMIT);
+@@ -1534,7 +1546,17 @@ impl Game<'_> {
+         }
+         let chunk_budget = chunk_frame_budget(overdue);
+         let mut chunks = Duration::ZERO;
+-        while let Some(item) = events.pop_front() {
++        let mut processed = 0;
++        loop {
++            if processed > 0 && !refill_allowed(processed, drain.elapsed()) {
++                break;
++            }
++            if events.is_empty() && processed > 0 {
++                let Some(r) = self.remote.as_mut() else { break };
++                r.stage_events(&mut events);
++            }
++            let Some(item) = events.pop_front() else { break };
++            processed += 1;
+             let chunk = matches!(&item, Received::Chunk(_))
+                 || matches!(&item, Received::Event(Event::Packet(p)) if matches!(**p, C::LevelChunkWithLight(_)));
+             if chunk && chunks >= chunk_budget {
+@@ -1728,6 +1750,12 @@ impl Game<'_> {
+             } else {
+                 Some(r.backlog_since.unwrap_or_else(Instant::now))
+             };
++            if horizon_client::herps_trace::enabled() {
++                let depth = events.iter().filter(|e| matches!(e, Received::Chunk(_))).count();
++                horizon_client::herps_trace::mark("decode_depth", r.session.trace_id, 0, depth as i32);
++                horizon_client::herps_trace::duration("insert_us", chunks);
++                horizon_client::herps_trace::duration("poll_us", drain.elapsed());
++            }
+             r.backlog = events;
+         }
+         self.send_suggestion_request();
+@@ -2154,7 +2182,7 @@ impl Game<'_> {
+     /// actions up to `sequence` are settled, so the blocks they predicted take the state the
+     /// server gave them (a break the server refused comes back).
+     fn end_predictions(&mut self, sequence: i32) {
+-        horizon_client::herps_trace::mark("ack", 0, sequence, 0);
++        horizon_client::herps_trace::mark("ack", self.remote.as_ref().map_or(0, |r| r.session.trace_id), sequence, 0);
+         let Some(r) = self.remote.as_mut() else {
+             return;
+         };
+@@ -2172,6 +2200,9 @@ impl Game<'_> {
+                 self.set_block(pos, state);
+             }
+         }
++        if let Some(r) = &self.remote {
++            horizon_client::herps_trace::mark("reconciled", r.session.trace_id, sequence, 0);
++        }
+     }
+     fn set_block(&mut self, pos: [i32; 3], state: i32) {
+         let state = BlockStateId(state.max(0) as u32);
+@@ -2833,10 +2864,18 @@ impl Game<'_> {
+                     } else { renderer.remove_columns([(x, z)]); }
+                 }
+             }
+-            C::ChunkBatchFinished(_) => {
+-                // ChunkBatchSizeCalculator's ceiling; meshing runs on workers.
++            C::ChunkBatchStart(_) => {
++                if let Some(r) = &mut self.remote { r.batch_started = Some(Instant::now()); }
++            }
++            C::ChunkBatchFinished(batch) => {
++                let Some(r) = &mut self.remote else { return Ok(()) };
++                let pressure = self.streaming.mesh_count() >= 64 || self.pending_uploads.len() >= 24
++                    || r.backlog_since.is_some_and(|t| t.elapsed() >= BACKLOG_LIMIT);
++                let elapsed = r.batch_started.take().map_or(BACKLOG_LIMIT, |t| t.elapsed());
++                r.batch_rate = terrain_rate(r.batch_rate, batch.size, elapsed, pressure);
++                let rate = r.batch_rate;
+                 self.send(S::ChunkBatchReceived(play::ChunkBatchReceived {
+-                    chunks_per_tick: 64.0,
++                    chunks_per_tick: rate,
+                 }));
+             }
+             C::BlockUpdate(p) => self.server_block(p.pos, p.state),
+@@ -9129,6 +9168,25 @@ impl horizon_client::interaction_input::InteractionWorld for RemoteInputWorld<'_
+ }
+ 
+ impl Remote {
++    fn stage_events(&mut self, events: &mut VecDeque<Received>) {
++        // Chunk packets start decoding now; the frame that reaches one in
++        // order inserts its column.
++        for event in self
++            .session
++            .poll_limit(REMOTE_EVENT_WINDOW.saturating_sub(events.len()))
++        {
++            events.push_back(match event {
++                Event::Packet(p) if matches!(*p, C::LevelChunkWithLight(_)) => {
++                    match self.decoder.submit(self.chunk_format.clone(), p) {
++                        None => Received::Chunk(self.chunk_format.clone()),
++                        Some(p) => Received::Event(Event::Packet(p)),
++                    }
++                }
++                event => Received::Event(event),
++            });
++        }
++    }
++
+     /// `PlayerInfo.getMessageValidator().updateAndValidate(message)` for `message.sender`.
+     fn validate_chat(
+         &mut self,
+diff --git a/crates/horizon-client/src/game/remote_chunks.rs b/crates/horizon-client/src/game/remote_chunks.rs
+index a23fc41..cf2a1c7 100644
+--- a/crates/horizon-client/src/game/remote_chunks.rs
++++ b/crates/horizon-client/src/game/remote_chunks.rs
+@@ -236,6 +236,7 @@ impl ChunkDecoder {
+                         }
+                         _ => Err("not a chunk packet".into()),
+                     };
++                    horizon_client::herps_trace::duration("decode_us", started.elapsed());
+                     if finished.send((packet, column)).is_err() {
+                         break;
+                     }
+diff --git a/crates/horizon-client/src/lan/conn.rs b/crates/horizon-client/src/lan/conn.rs
+index 8fe49c0..75b6146 100644
+--- a/crates/horizon-client/src/lan/conn.rs
++++ b/crates/horizon-client/src/lan/conn.rs
+@@ -1201,7 +1201,7 @@ fn play(c: Connection, shared: &Arc<Shared>, parts: Parts, address: std::net::So
+             .spawn(move || {
+                 // Ticks and frames come first (horizon_threads).
+                 horizon_threads::behind_server();
+-                write_loop(writer, rx, start, alive, latency, pending)
++                write_loop(conn_id, writer, rx, start, alive, latency, pending)
+             })
+             .ok()
+     };
+@@ -1489,6 +1489,7 @@ impl KeepAliveWatch {
+ }
+ 
+ fn write_loop(
++    conn: u32,
+     mut writer: ConnWriter,
+     rx: Receiver<Out>,
+     start: Instant,
+@@ -1500,8 +1501,16 @@ fn write_loop(
+     let mut next = Instant::now() + KEEP_ALIVE_EVERY;
+     loop {
+         let mut write = |body: Vec<u8>| {
++            let sent = send_body(&mut writer, &body).is_ok();
+             pending.fetch_sub(body.len(), Ordering::Relaxed);
+-            send_body(&mut writer, &body).is_ok() && pending.load(Ordering::Relaxed) <= MAX_PENDING
++            if sent && crate::herps_trace::enabled() {
++                let mut r = horizon_protocol::buf::Reader::new(&body);
++                if r.varint().ok() == Some(horizon_protocol::ids::play::clientbound::BLOCK_CHANGED_ACK)
++                    && let Ok(seq) = r.varint() {
++                    crate::herps_trace::mark("reply_written", conn, seq, 0);
++                }
++            }
++            sent && pending.load(Ordering::Relaxed) <= MAX_PENDING
+         };
+         match rx.recv_timeout(Duration::from_millis(200)) {
+             Ok(Out::Packet(body)) => {
+diff --git a/crates/horizon-client/src/lan/guest.rs b/crates/horizon-client/src/lan/guest.rs
+index 62a8505..f8ff5dd 100644
+--- a/crates/horizon-client/src/lan/guest.rs
++++ b/crates/horizon-client/src/lan/guest.rs
+@@ -375,7 +375,7 @@ impl Guest {
+             far_queue: Vec::new(),
+             unacknowledged: 0,
+             max_unacknowledged: 1,
+-            chunks_per_tick: 9.0,
++            chunks_per_tick: 4.0,
+             batch_quota: 0.0,
+             tracker: Tracker::default(),
+             motion: None,
+diff --git a/crates/horizon-client/src/lan/hub.rs b/crates/horizon-client/src/lan/hub.rs
+index 6751b71..af836b1 100644
+--- a/crates/horizon-client/src/lan/hub.rs
++++ b/crates/horizon-client/src/lan/hub.rs
+@@ -1468,8 +1468,9 @@ impl Hub {
+         for g in self.guests.iter().filter(|g| self.here(g)) {
+             let sequence = g.ack_up_to.replace(-1);
+             if sequence >= 0 {
++                crate::herps_trace::mark("reply", g.conn, sequence,
++                    g.sender.pending.load(std::sync::atomic::Ordering::Relaxed) as i32);
+                 g.send(&C::BlockChangedAck(play::BlockChangedAck { sequence }));
+-                crate::herps_trace::mark("reply", g.conn, sequence, 0);
+             }
+         }
+         self.sync_containers(ctx.world);
+@@ -1758,7 +1759,8 @@ impl Hub {
+         streaming: Option<&crate::streaming::Streaming>,
+     ) -> Option<Batch<'w>> {
+         let g = &mut self.guests[i];
+-        if self.ticks <= g.placed_at + 1 || g.unacknowledged >= g.max_unacknowledged {
++        if self.ticks <= g.placed_at + 1 || g.unacknowledged >= g.max_unacknowledged
++            || g.sender.pending.load(std::sync::atomic::Ordering::Relaxed) >= 512 * 1024 {
+             return None;
+         }
+         g.batch_quota = (g.batch_quota + g.chunks_per_tick).min(g.chunks_per_tick.max(1.0));
+@@ -2696,12 +2698,12 @@ impl Hub {
+                     g.chunks_per_tick = if p.chunks_per_tick.is_nan() {
+                         0.01
+                     } else {
+-                        p.chunks_per_tick.clamp(0.01, 64.0)
++                        p.chunks_per_tick.clamp(0.01, 12.0)
+                     };
+                     if g.unacknowledged == 0 {
+                         g.batch_quota = 1.0;
+                     }
+-                    g.max_unacknowledged = 10;
++                    g.max_unacknowledged = 2;
+                 }
+                 S::Pong(p) => self.anticheat_pong(i, p.id),
+                 S::Attack(p) => {
+diff --git a/crates/horizon-client/src/net.rs b/crates/horizon-client/src/net.rs
+index 3d31d7d..22b9149 100644
+--- a/crates/horizon-client/src/net.rs
++++ b/crates/horizon-client/src/net.rs
+@@ -96,6 +96,8 @@ pub enum Event {
+ const NET_EVENT_CAPACITY: usize = 32;
+ 
+ pub struct Session {
++    pub trace_id: u32,
++    trace_queue: crate::herps_trace::Queue,
+     events: Receiver<Event>,
+     writer: Arc<Mutex<Option<ConnWriter>>>,
+     /// The connection is in configuration (else in play). Changed only
+@@ -191,6 +193,8 @@ impl Session {
+         resources: PathBuf,
+         lan: bool,
+     ) -> Self {
++        let trace_queue = crate::herps_trace::Queue::new(local.is_some());
++        let reader_trace = trace_queue.clone();
+         let (send, events) = sync_channel(NET_EVENT_CAPACITY);
+         let writer = Arc::new(Mutex::new(None));
+         let configuring = Arc::new(AtomicBool::new(true));
+@@ -206,6 +210,7 @@ impl Session {
+         let thread = std::thread::Builder::new()
+             .name("horizon-net".into())
+             .spawn(move || {
++                reader_trace.install();
+                 let result = run(
+                     local,
+                     &address_owned,
+@@ -235,6 +240,7 @@ impl Session {
+             .ok();
+         let debug = std::env::var_os("HORIZON_NET_DEBUG").is_some();
+         Self {
++            trace_id: trace_queue.0, trace_queue,
+             events,
+             writer,
+             configuring,
+@@ -248,11 +254,16 @@ impl Session {
+     }
+     /// Everything received since the last poll.
+     pub fn poll(&self) -> Vec<Event> {
+-        self.events.try_iter().collect()
++        self.poll_limit(usize::MAX)
+     }
+     /// Receive at most the free slots in the frame's ordered staging queue.
+     pub fn poll_limit(&self, slots: usize) -> Vec<Event> {
+-        self.events.try_iter().take(slots).collect()
++        let out: Vec<_> = self.events.try_iter().take(slots).collect();
++        if crate::herps_trace::enabled() {
++            let count = out.iter().filter(|e| matches!(e, Event::Packet(_))).count();
++            self.trace_queue.drained(count, NET_EVENT_CAPACITY);
++        }
++        out
+     }
+     /// Send a play packet; silently dropped once the connection is gone,
+     /// and while the server has the connection back in configuration (a
+@@ -261,7 +272,7 @@ impl Session {
+     /// acknowledgement; one that did would reach the server as a
+     /// configuration packet, and Velocity drops such a client.
+     pub fn send(&self, packet: play::Serverbound) {
+-        crate::herps_trace::packet("send", 0, &packet);
++        crate::herps_trace::packet("send", self.trace_id, &packet);
+         if self.debug
+             && !matches!(
+                 packet,
+@@ -282,7 +293,7 @@ impl Session {
+             return;
+         }
+         drop(writer);
+-        crate::herps_trace::packet("writer_done", 0, &packet);
++        crate::herps_trace::packet("writer_done", self.trace_id, &packet);
+     }
+     /// ServerboundResourcePackPacket, in whichever phase the connection is.
+     pub fn send_pack_status(&self, id: u128, action: i32) {
+@@ -768,6 +779,10 @@ fn receive_play(
+                 receive_brand(&p, send);
+             }
+             other => {
++                crate::herps_trace::Queue::arriving(match &other {
++                    play::Clientbound::BlockChangedAck(p) => Some(p.sequence),
++                    _ => None,
++                });
+                 if send.send(Event::Packet(Box::new(other))).is_err() {
+                     return Ok("Disconnected".into());
+                 }
+@@ -1505,6 +1520,7 @@ mod tests {
+                 let _ = finished.send(());
+             });
+             let mut session = Session {
++                trace_id: 0, trace_queue: Default::default(),
+                 events,
+                 writer: writer.clone(),
+                 configuring: Arc::new(AtomicBool::new(false)),
+@@ -1604,6 +1620,7 @@ mod tests {
+         let (mut reader, writer) = Connection::local(client).split();
+         let (send, events) = sync_channel(NET_EVENT_CAPACITY);
+         let session = Session {
++                trace_id: 0, trace_queue: Default::default(),
+             events,
+             writer: Arc::new(Mutex::new(Some(writer))),
+             configuring: Arc::new(AtomicBool::new(false)),
