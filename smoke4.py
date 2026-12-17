@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QApplication
 from herps_launcher import app,core,onboarding,schematic_client
 import four_pack, nbtlib, yaml
 from PySide6.QtCore import QTimer
-assert app.__version__=='4.0.1'
+assert app.__version__=='4.0.2'
 with tempfile.TemporaryDirectory() as d:
     os.environ['LOCALAPPDATA']=d
     for folder in ['game/Herspers-Minecraft','felled/Herspers-Minecraft','performance-server']:
@@ -40,7 +40,7 @@ with tempfile.TemporaryDirectory() as d:
         assert not onboarding.check(launcher)[1]
         w=app.Window(launcher)
         w.show()
-        assert '4.0.1' in w.windowTitle()
+        assert '4.0.2' in w.windowTitle()
         for size in [(800,520),(1280,720)]:
             w.resize(*size)
             for page in range(7):

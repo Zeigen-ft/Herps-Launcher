@@ -1,2 +1,2 @@
 """Herps Launcher: shared Windows/macOS Java Edition desktop launcher."""
-__version__ = "4.0.1"
+__version__ = "4.0.2"

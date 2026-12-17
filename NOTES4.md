@@ -1,36 +1,27 @@
-## Get started on macOS 15 or later
+## World Picker
 
-[Mac Apple Silicon](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/Herps-Launcher-4.0.1-macOS-Apple-Silicon.dmg) · [Mac Intel](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/Herps-Launcher-4.0.1-macOS-Intel.dmg) · [Mac checksums](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/SHA256SUMS-macOS.txt)
+Choose **Multiplayer → Host performance server · Choose world…** to switch saves. The picker shows the source folder, where progress will be saved and the port. Recent selections are saved per profile.
 
-Choose the DMG for your Mac in **Apple menu → About This Mac**. Stop the server and quit the game before upgrading. Copy **Herps Launcher.app** to Applications and eject the DMG. The game and conversion tools are inside the app. These builds are ad hoc signed and lack Apple notarization.
+### Windows 10 or 11 x64
 
-Use **Game setup** with JDK 25 and your own Minecraft Java Edition 26.3 files. Mac uses Metal. **Host performance server** uses the bundled engine and asks for a world and port. To save and shut down, type `stop` in Terminal. [Mac setup and hosting guide](https://github.com/Zeigen-ft/Herps-Launcher/blob/main/docs/HERPS-4.md#mac-installation) · [Mac source](https://github.com/Zeigen-ft/Herps-Launcher/tree/release/herps-4.0.1-macos)
+- [Setup](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.2/Herps-4.0.2-Windows-x64-Setup.exe) is recommended for new users and upgrades. Stop the server and close Herps before installing.
+- [Small update for stock 4.0.1](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.2/Herps-4.0.2-Windows-x64-Update.zip) — extract all files to a separate folder and run **Install.cmd**. This targets the default installation. For a portable install, extract the update beside Herps Launcher.exe. Use **Restore.cmd** to undo the small update. If you installed the earlier World Picker patch, use Setup instead.
+- [Full portable ZIP](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.2/Herps-4.0.2-Windows-x64-Portable.zip) — extract into a new folder and open Herps Launcher.exe.
 
-## Get started on Windows 10 or 11 (x64)
+### macOS 15 or later
 
-[Download Herps 4.0.1 Setup](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/Herps-4.0.1-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/Herps-4.0.1-Windows-x64-Portable.zip) · [Checksums](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/SHA256SUMS.txt)
+[Apple Silicon](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.2/Herps-Launcher-4.0.2-macOS-Apple-Silicon.dmg) · [Intel](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.2/Herps-Launcher-4.0.2-macOS-Intel.dmg)
 
-1. Close older Herps windows. Run Setup and open **Herps Launcher 4** from Start. Portable users should extract the entire archive first. Choose only one download.
-2. If you already have prepared resources, choose your existing profile and press **Play**. For a new PC, run your own Minecraft Java Edition 26.3 once in the official launcher. Use **Game setup** on Home to locate a JDK 25 and prepare game files. Choose the official server JAR locally or let setup download the verified file from Mojang.
-3. For the optional mod profile, select **Set up four mods** and choose one folder containing the three original JARs below. Herps creates a separate profile, converts local data and selects the matching engine. Press **Play** and create a new world. Press **V** for the HUD.
+Quit Herps, open the matching DMG and copy Herps Launcher.app to Applications. Mac builds are ad hoc signed and lack Apple notarization. Windows builds are unsigned.
 
-## Modded hosting and villager minecarts
+### Host and switch worlds
 
-Stop the old server. On each computer, open 4.0.1 and select the matching four-mod profile. Existing Round 22 and 4.0.0 profiles with the original armor engine can use their current lock and model folders.
+1. Back up saves. First-time users should follow the [game setup guide](https://github.com/Zeigen-ft/Herps-Launcher/blob/main/docs/HERPS-4.md) for Java Edition 26.3 and JDK 25. Use the same mod profile and package versions on each computer.
+2. Connect to Tailscale. Only allow trusted peers because private names are unauthenticated. Select the profile on Home. Open Multiplayer and choose Host performance server.
+3. Choose a server world or a save from your profile. Browse can select another folder containing level.dat. Check the destination before starting. Existing unmodded server worlds run in place. Single-player saves and four-mod server copies keep separate progress. Select the same original folder to resume its copy.
+4. Review the Minecraft EULA if prompted. Wait for Done in the console. For a new private copy, type `whitelist add PlayerName` for each player including yourself. Join using the displayed address.
+5. Type `stop` and wait for shutdown before choosing another world. Keep your original folders and profile lock.
 
-On the host, connect Tailscale and choose **Multiplayer → Host performance server**. On Windows, if prompted, select the bundled `performance-server` folder and the source world containing `level.dat`. Review the destination. The launcher copies the world once, then saves future progress to that profile’s separate copy. Keep the original profile’s port lock. AdventureZ, Cataclysm and Stalwart Dungeons run on both sides. Vantage runs on the client. Wait for **Done** before joining.
+This launcher update retains the 4.0.1 engines. Mod ports remain partial. The installer, upgrade, world selection and startup checks do not cover a live multiplayer session. Private mod artwork, game assets and personal saves are excluded.
 
-Bring an empty rideable minecart on rails into contact with an awake villager. A powered activator rail ejects the passenger. Use the updated engines on both the server and clients.
-
-## What's included
-
-- Dual Host with separate regular and performance server controls, the standard and Felled clients, and the optional Litematica client for separate profiles.
-- Four-mod setup with embedded Python, Qt, native converters and the updated armor engine. No earlier Herps kit, Rust, Python installation or manual lock selection required.
-- AdventureZ 1.6.2 for 26.3, Stalwart Dungeons 1.2.8 for 1.20.1 and L_Ender's Cataclysm 3.33 for 1.21.1 require your exact original JARs. The independent Vantage HUD adaptation is bundled.
-- Includes the Cataclysm item compatibility fix, 13 wearable conversions, three Stalwart helmet texture repairs and 12 creature model pairs.
-
-## Before you play
-
-The unsigned Windows build shares existing launcher settings and profiles. Back up worlds and keep older game folders if existing profiles use them. The new mod profile is optional. These are partial native ports with some substitute encounters, missing Java mechanics and simplified helmet geometry. Full live gameplay and dedicated multiplayer parity are unverified. Tailscale is separate for private multiplayer. The packages exclude Minecraft game assets, the three original mods and personal saves. Keep converted files private.
-
-Felled and the Litematica client are Windows options. Live Mac gameplay and multiplayer with the original mods remain unverified.
+[SHA-256 checksums](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.2/SHA256SUMS.txt) · [Previous release](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.1)

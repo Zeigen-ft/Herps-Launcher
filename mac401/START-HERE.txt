@@ -1,4 +1,4 @@
-Herps Launcher 4.0.1 for macOS 15 or later
+Herps Launcher 4.0.2 for macOS 15 or later
 
 Quit the game and stop any running server. Back up your saves before upgrading.
 Copy Herps Launcher.app to Applications and eject the disk image. The game and
@@ -29,3 +29,10 @@ Data folder in Finder (Go > Go to Folder)
 
 An empty rideable minecart on rails picks up an awake villager on contact.
 Use a powered activator rail to eject it.
+
+WORLD PICKER
+Use Multiplayer > Host performance server > Choose world. Browse to a folder
+containing level.dat or select a recent world. Review the save destination.
+Select the original folder again to resume its separate server copy.
+After Done, enter whitelist add PlayerName for each player on a new copy.
+Type stop and wait for shutdown before switching. Back up your worlds first.
