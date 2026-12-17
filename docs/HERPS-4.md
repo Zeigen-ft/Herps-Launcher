@@ -1,6 +1,17 @@
-# Herps Launcher 4.0.1 for Windows
+# Herps Launcher 4.0.1 for Windows and Mac
 
-[First installation](#first-installation) · [Upgrade from an older version](#upgrade-from-an-older-version) · [Four mods](#four-mods) · [Multiplayer](#multiplayer) · [Troubleshooting](#troubleshooting)
+[Mac installation](#mac-installation) · [Windows installation](#first-installation) · [Upgrade from an older version](#upgrade-from-an-older-version) · [Four mods](#four-mods) · [Multiplayer](#multiplayer) · [Troubleshooting](#troubleshooting)
+
+## Mac installation
+
+[Mac Apple Silicon](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/Herps-Launcher-4.0.1-macOS-Apple-Silicon.dmg) · [Mac Intel](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/Herps-Launcher-4.0.1-macOS-Intel.dmg) · [Mac checksums](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/SHA256SUMS-macOS.txt)
+
+1. Open **Apple menu → About This Mac**. For an M-series chip choose Apple Silicon. For an Intel processor choose Intel. Both builds target macOS 15 or later. They use ad hoc signatures and lack Apple notarization. Compare the DMG with the published checksum using `shasum -a 256`.
+2. Stop any server, close the game and back up `~/Library/Application Support/Herspers Minecraft` and any external worlds. Open the DMG, drag **Herps Launcher.app** into Applications and eject the image. Herps 4.0.1 includes the game, mod tools and Metal support in one app.
+3. Open Herps Launcher and select your profile. For first-time setup, run Minecraft Java Edition 26.3 once in the official launcher. Install JDK 25 and choose **Game setup**. The default folder is `~/Library/Application Support/minecraft`. If prompted, select the JDK bundle or its `Contents/Home` folder.
+4. For the optional [four mods](#four-mods), use your original JARs on each computer. For [multiplayer](#multiplayer), connect Tailscale. On Mac, **Host performance server** uses the bundled engine and asks for the world and port. Keep Terminal open and type `stop` to save. Modded copies live under `~/Library/Application Support/Herspers Minecraft/servers`.
+
+## Windows downloads
 
 Choose **one** download for Windows 10 or 11 on a 64-bit Intel or AMD PC.
 
@@ -9,7 +20,7 @@ Choose **one** download for Windows 10 or 11 on a 64-bit Intel or AMD PC.
 | [Windows installer](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/Herps-4.0.1-Windows-x64-Setup.exe) (recommended) | Run Setup. The desktop shortcut is optional. Open **Herps Launcher 4** from Start. |
 | [Portable ZIP](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/Herps-4.0.1-Windows-x64-Portable.zip) | Right-click the ZIP, choose **Extract All**, then open **Herps 4 → Herps Launcher.exe**. Keep the folder together. |
 
-The Windows files are unsigned. Download them from the [4.0 release page](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.1). To verify a download, run `Get-FileHash` on it in PowerShell and compare the SHA-256 value with [SHA256SUMS.txt](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/SHA256SUMS.txt). The automatic source archives are for developers. Mac users can find Intel and Apple Silicon builds on the [3.0 release page](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v3.0.0).
+The Windows files are unsigned. Download them from the [4.0 release page](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.1). To verify a download, run `Get-FileHash` on it in PowerShell and compare the SHA-256 value with [SHA256SUMS.txt](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/SHA256SUMS.txt). The automatic source archives are for developers.
 
 ## First installation
 
@@ -61,12 +72,12 @@ These are partial native conversions. Some creatures use substitutes, some Java 
 
 ## Multiplayer
 
-Install [Tailscale](https://tailscale.com/download/windows) on both PCs. Connect them to the same private network and allow access between them. On each PC choose **Multiplayer → Refresh Tailscale status**. Use the same version and matching profiles on each PC.
+Install [Tailscale](https://tailscale.com/download) on both PCs. Connect them to the same private network and allow access between them. On each PC choose **Multiplayer → Refresh Tailscale status**. Use the same version and matching profiles on each PC.
 
 ### Host with the four mods
 
 1. Stop the original server and wait for it to save. Select your existing Round 22 or Herps 4 four-mod profile on Home. Keep its port lock, converted packages and model folders.
-2. Choose **Multiplayer → Host performance server**. Follow the folder selection steps below if prompted. Check the destination in the confirmation window. The launcher copies the source world once into a separate folder under `%LOCALAPPDATA%\Herspers Minecraft\servers`. Later sessions with that profile and source path resume the copy.
+2. Choose **Multiplayer → Host performance server**. Follow the folder selection steps below if prompted. Check the destination in the confirmation window. The launcher copies the source world once into a separate folder on Windows under `%LOCALAPPDATA%\Herspers Minecraft\servers`. Later sessions with that profile and source path resume the copy.
 3. The host verifies AdventureZ, Cataclysm and Stalwart Dungeons against the lock. Vantage runs on each client. Wait for **Done** and join using the matching profile. If the server asks you to review the EULA, use the path in the message.
 4. Type `stop` to save. To use the original server again, switch to its original profile. Back up the modded copy separately.
 
@@ -77,7 +88,7 @@ Use an empty rideable minecart on rails. Move it into contact with an awake vill
 ### Host a game
 
 1. Choose **Host regular server** for the standard server. For an existing performance server copy, use **Configure performance server** first.
-2. For the performance program folder, select the bundled `performance-server` directory containing `OPTIMIZED-SERVER.txt`. For the world, select the folder containing `level.dat`. Its parent must contain `server.properties` with `level-name` matching the world folder name. For example, if the line reads `level-name=world`, select `world` itself.
+2. On Windows, for the performance program folder, select the bundled `performance-server` directory containing `OPTIMIZED-SERVER.txt`. For the world, select the folder containing `level.dat`. Its parent must contain `server.properties` with `level-name` matching the world folder name. For example, if the line reads `level-name=world`, select `world` itself.
 3. Confirm the port, normally `25565`, and choose **Host performance server**. Review the world path before approving. Run only one host on a given port.
 4. Wait for the server to finish starting. Share the host's Tailscale IPv4 address and port privately. Keep the console open. When finished, type `stop` and wait for the world to save.
 

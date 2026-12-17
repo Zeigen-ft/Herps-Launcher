@@ -1,6 +1,6 @@
-# Herps Launcher 4.0.1 for Windows
+# Herps Launcher 4.0.1 for Windows and Mac
 
-[New installation](docs/HERPS-4.md#first-installation) · [Upgrade an existing installation](docs/HERPS-4.md#upgrade-from-an-older-version) · [Four mods](docs/HERPS-4.md#four-mods) · [Multiplayer](docs/HERPS-4.md#multiplayer) · [Troubleshooting](docs/HERPS-4.md#troubleshooting)
+[Mac installation](docs/HERPS-4.md#mac-installation) · [Windows installation](docs/HERPS-4.md#first-installation) · [Upgrade an existing installation](docs/HERPS-4.md#upgrade-from-an-older-version) · [Four mods](docs/HERPS-4.md#four-mods) · [Multiplayer](docs/HERPS-4.md#multiplayer) · [Troubleshooting](docs/HERPS-4.md#troubleshooting)
 
 [Download 4.0.1 and read the release notes](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.1)
 

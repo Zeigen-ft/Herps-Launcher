@@ -2,19 +2,23 @@
 
 [**Download Windows Setup**](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/Herps-4.0.1-Windows-x64-Setup.exe) · [Portable ZIP and release notes](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.1)
 
+[Mac Apple Silicon](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/Herps-Launcher-4.0.1-macOS-Apple-Silicon.dmg) · [Mac Intel](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/Herps-Launcher-4.0.1-macOS-Intel.dmg) · [Mac checksums](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/SHA256SUMS-macOS.txt)
+
 ## Start here
+
+- [Install or upgrade on Mac](docs/HERPS-4.md#mac-installation)
 
 - [New users — install and play](docs/HERPS-4.md#first-installation)
 - [Existing users — back up and upgrade](docs/HERPS-4.md#upgrade-from-an-older-version)
 - [Set up the four mods](docs/HERPS-4.md#four-mods) · [Host or join a game](docs/HERPS-4.md#multiplayer) · [Troubleshooting](docs/HERPS-4.md#troubleshooting)
 
-Herps 4.0 runs on Windows 10 and 11 x64 and uses your own Minecraft Java Edition 26.3 files. First-time preparation requires JDK 25. The launcher includes the conversion tools. The four optional mod ports are partial.
+Herps 4.0 runs on Windows 10 and 11 x64 and macOS 15 or later and uses your own Minecraft Java Edition 26.3 files. First-time preparation requires JDK 25. The launcher includes the conversion tools. The four optional mod ports are partial.
 
-[4.0 source](https://github.com/Zeigen-ft/Herps-Launcher/tree/v4.0.1/desktop) · [macOS downloads for 3.0](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v3.0.0)
+[4.0 source](https://github.com/Zeigen-ft/Herps-Launcher/tree/v4.0.1/desktop) · [Mac source](https://github.com/Zeigen-ft/Herps-Launcher/tree/release/herps-4.0.1-macos)
 
 ## Earlier launcher documentation
 
-The sections below describe the original 0.1.0 code on this branch. See the [4.0 user guide](docs/HERPS-4.md) for the current Windows release.
+The sections below describe the original 0.1.0 code on this branch. See the [4.0 user guide](docs/HERPS-4.md) for the current release.
 
 ## What is included
 
