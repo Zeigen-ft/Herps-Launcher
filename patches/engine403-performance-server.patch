@@ -109,13 +109,15 @@ index 9efe646..2016eeb 100644
                      if let Some(threshold) = self.options.spikes
                          && let Some(r) = self.renderer.as_ref()
 diff --git a/crates/horizon-client/src/game/levels.rs b/crates/horizon-client/src/game/levels.rs
-index cfa220f..3a805b5 100644
+index cfa220f..005fa94 100644
 --- a/crates/horizon-client/src/game/levels.rs
 +++ b/crates/horizon-client/src/game/levels.rs
-@@ -470,6 +470,7 @@ impl Game<'_> {
+@@ -470,6 +470,9 @@ impl Game<'_> {
          paused: bool,
          record: impl FnOnce(f32, Option<f32>, Vec<horizon_client::spans::Span>),
      ) -> Result<()> {
++        let dedicated = self.options.execution_role == super::execution_role::ExecutionRole::DedicatedServer;
++        horizon_client::herps_trace::mark("server_role", 0, dedicated as i32, paused as i32);
 +        let _tick = horizon_client::herps_trace::tick();
          if self.options.spikes.is_none() && !horizon_client::spans::enabled() {
              return self.tick_server(paused);

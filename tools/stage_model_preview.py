@@ -756,7 +756,8 @@ def integrate_latency(src):
     shutil.copyfile(ROOT / "native/performance/trace.rs", src / "herps_trace.rs")
     def after(path, marker, extra):
         replace_once(src / path, marker, marker + "\n" + extra)
-    after("lib.rs", "pub mod net;", "pub mod herps_trace;")
+    marker = "pub mod herps_deer_network;" if (src / "herps_deer_network.rs").exists() else "pub mod net;"
+    after("lib.rs", marker, "pub mod herps_trace;")
     after("net.rs", "    pub fn send(&self, packet: play::Serverbound) {",
           '        crate::herps_trace::packet("send", 0, &packet);')
     replace_once(src / "net.rs", """        if let Some(w) = writer.as_mut()

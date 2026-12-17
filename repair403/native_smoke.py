@@ -16,7 +16,8 @@ def verify(binary):
         assert data == runtime.receipt(binary, data["target"])
         print("Runtime manifest and SHA-256 verified")
     with TemporaryDirectory() as d:
-        env = dict(os.environ, HORIZON_HOME=d, HOME=d, LOCALAPPDATA=d, HORIZON_NO_AUDIO="1",
+        env = dict(os.environ, HORIZON_HOME=d, HORIZON_LAUNCHER_HOME=d, XDG_DATA_HOME=d,
+                   XDG_CONFIG_HOME=d, HOME=d, LOCALAPPDATA=d, HORIZON_NO_AUDIO="1",
                    HORIZON_TELEMETRY_URL="off", HORIZON_LAUNCHER_NO_SELF_UPDATE="1")
         def run(*args):
             return subprocess.run([binary, *args], cwd=d, env=env,

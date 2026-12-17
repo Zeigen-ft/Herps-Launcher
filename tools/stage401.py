@@ -18,6 +18,10 @@ def stage(variant, destination):
         source = prepare(json.loads((ROOT / "upstream.lock.json").read_text()), manifest,
                          ROOT / ".cache/herspers-upstream")
         shutil.copytree(source, destination)
+    if variant == "preview":
+        # The baseline probe predates the modded PlayerView health field.
+        probe = destination / "crates/horizon-client/examples/probe/mob_ai_probe.rs"
+        replace_once(probe, "            PlayerView {", "            PlayerView {\n                herps_max_health: 20.,")
     if variant in ("preview", "mac"):
         # Enforce the private address even when server.properties has a stale IP.
         source = destination / "crates/horizon-client/src/game/dedicated.rs"
@@ -34,7 +38,10 @@ def stage(variant, destination):
     subprocess.run(["git", "apply", "--whitespace=nowarn",
                     str(ROOT / "patches/villager-minecart.patch")], cwd=destination, check=True)
     if variant != "preview":
-        integrate_latency(destination / "crates/horizon-client/src")
+        src = destination / "crates/horizon-client/src"
+        integrate_latency(src)
+        marker = '#[cfg(all(test, feature = "mods"))]\nmod tests {'
+        replace_once(src / "game/mods.rs", marker, marker.replace("mod tests", "mod layout_tests"))
     subprocess.run(["git", "apply", "--whitespace=nowarn",
                     str(ROOT / "patches" / (f"engine403-{variant}.patch"
                         if variant in ("felled", "performance-server") else "engine403.patch"))],

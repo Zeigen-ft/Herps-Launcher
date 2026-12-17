@@ -2,6 +2,8 @@
 from pathlib import Path
 import argparse
 import json
+import os
+from tempfile import TemporaryDirectory
 import shutil
 import subprocess
 import sys
@@ -11,7 +13,12 @@ from herps_launcher import core, preview_runtime as runtime
 
 
 def stage(binary, target, output):
-    api = json.loads(subprocess.check_output([str(binary.resolve()), "--launch-api"], timeout=60))
+    with TemporaryDirectory() as scratch:
+        env = dict(os.environ, HORIZON_HOME=scratch, HORIZON_LAUNCHER_HOME=scratch,
+                   XDG_DATA_HOME=scratch, XDG_CONFIG_HOME=scratch, HORIZON_NO_AUDIO="1",
+                   HORIZON_TELEMETRY_URL="off", HORIZON_LAUNCHER_NO_SELF_UPDATE="1")
+        api = json.loads(subprocess.check_output([str(binary.resolve()), "--launch-api"],
+                                                 timeout=60, env=env, cwd=scratch))
     if api["minecraft"] != core.GAME:
         raise ValueError("Unexpected game version")
     output.mkdir(parents=True, exist_ok=False)

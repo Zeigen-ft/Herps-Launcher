@@ -118,6 +118,8 @@ class Metrics:
             self.gauges.update(focused=bool(seq), paused=bool(value))
             if not seq or value:
                 self.event("Unfocused or paused")
+        elif kind == "server_role":
+            self.gauges.update(server_kind="dedicated" if seq else "integrated", server_paused=bool(value))
         elif kind == "tick":
             if self.last_tick is not None:
                 self.record_peak("tick_interval_max_ms", (now-self.last_tick)/1000)
