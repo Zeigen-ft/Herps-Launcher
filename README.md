@@ -1,6 +1,6 @@
-# Herps Launcher 4.0.0
+# Herps Launcher 4.0.1
 
-[**Download Windows Setup**](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.0/Herps-4.0.0-Windows-x64-Setup.exe) · [Portable ZIP and release notes](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.0)
+[**Download Windows Setup**](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/Herps-4.0.1-Windows-x64-Setup.exe) · [Portable ZIP and release notes](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.1)
 
 ## Start here
 
@@ -10,7 +10,7 @@
 
 Herps 4.0 runs on Windows 10 and 11 x64 and uses your own Minecraft Java Edition 26.3 files. First-time preparation requires JDK 25. The launcher includes the conversion tools. The four optional mod ports are partial.
 
-[4.0 source](https://github.com/Zeigen-ft/Herps-Launcher/tree/v4.0.0/desktop) · [macOS downloads for 3.0](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v3.0.0)
+[4.0 source](https://github.com/Zeigen-ft/Herps-Launcher/tree/v4.0.1/desktop) · [macOS downloads for 3.0](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v3.0.0)
 
 ## Earlier launcher documentation
 

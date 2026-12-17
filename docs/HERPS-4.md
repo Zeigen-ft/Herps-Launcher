@@ -1,4 +1,4 @@
-# Herps Launcher 4.0.0 for Windows
+# Herps Launcher 4.0.1 for Windows
 
 [First installation](#first-installation) · [Upgrade from an older version](#upgrade-from-an-older-version) · [Four mods](#four-mods) · [Multiplayer](#multiplayer) · [Troubleshooting](#troubleshooting)
 
@@ -6,10 +6,10 @@ Choose **one** download for Windows 10 or 11 on a 64-bit Intel or AMD PC.
 
 | Download | How to open it |
 | --- | --- |
-| [Windows installer](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.0/Herps-4.0.0-Windows-x64-Setup.exe) (recommended) | Run Setup. The desktop shortcut is optional. Open **Herps Launcher 4** from Start. |
-| [Portable ZIP](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.0/Herps-4.0.0-Windows-x64-Portable.zip) | Right-click the ZIP, choose **Extract All**, then open **Herps 4 → Herps Launcher.exe**. Keep the folder together. |
+| [Windows installer](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/Herps-4.0.1-Windows-x64-Setup.exe) (recommended) | Run Setup. The desktop shortcut is optional. Open **Herps Launcher 4** from Start. |
+| [Portable ZIP](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/Herps-4.0.1-Windows-x64-Portable.zip) | Right-click the ZIP, choose **Extract All**, then open **Herps 4 → Herps Launcher.exe**. Keep the folder together. |
 
-The Windows files are unsigned. Download them from the [4.0 release page](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.0). To verify a download, run `Get-FileHash` on it in PowerShell and compare the SHA-256 value with [SHA256SUMS.txt](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.0/SHA256SUMS.txt). The automatic source archives are for developers. Mac users can find Intel and Apple Silicon builds on the [3.0 release page](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v3.0.0).
+The Windows files are unsigned. Download them from the [4.0 release page](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.1). To verify a download, run `Get-FileHash` on it in PowerShell and compare the SHA-256 value with [SHA256SUMS.txt](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.1/SHA256SUMS.txt). The automatic source archives are for developers. Mac users can find Intel and Apple Silicon builds on the [3.0 release page](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v3.0.0).
 
 ## First installation
 
@@ -24,13 +24,13 @@ Herps uses your own Minecraft Java Edition files. You can play without mods or T
 
 ## Upgrade from an older version
 
-Use these steps for Felled, 2.0, 3.0 and 3.1, including Round 21 and 22 profiles.
+Use these steps for Felled, 2.0, 3.0, 3.1 and 4.0.0, including Round 21 and 22 profiles.
 
 1. Type `stop` in any running server console and wait for it to close. Exit the game and launcher.
 2. Press **Win + R**, enter `%LOCALAPPDATA%\Herspers Minecraft`, and press Enter. Copy that folder to a separate backup location. Back up any server worlds kept elsewhere too.
-3. Install 4.0 alongside the previous version. Keep older engine, kit and model folders where they are. Existing profiles may still refer to them.
+3. Run 4.0.1 Setup to update Herps 4. Portable users should extract the ZIP into a new folder. Keep older engine, kit and model folders where they are. Existing profiles may still refer to them.
 4. Open **Herps Launcher 4**. On **Home**, check the version and select your existing profile. If resources are already prepared, press **Play**. If preparation fails, follow steps 3–6 under [First installation](#first-installation).
-5. Check that your worlds appear before opening an important save. To return to your old setup, close 4.0 and reopen the previous launcher. Both versions use the same profile data.
+5. Check that your worlds appear before opening an important save. If the launcher still points to an older portable game, select the bundled 4.0.1 game folder in Settings to use the minecart fix.
 
 For the earlier Felled graphics settings, choose **Settings → Felled preset → Save settings**. This selects 1280 × 720, 16 chunks and Vulkan. If you want to keep your existing graphics settings, skip this step.
 
@@ -61,7 +61,18 @@ These are partial native conversions. Some creatures use substitutes, some Java 
 
 ## Multiplayer
 
-Install [Tailscale](https://tailscale.com/download/windows) on both PCs. Connect them to the same private network and allow access between them. On each PC choose **Multiplayer → Refresh Tailscale status**. Start with compatible unmodded profiles and a test world. Dedicated multiplayer with all four mods remains unverified.
+Install [Tailscale](https://tailscale.com/download/windows) on both PCs. Connect them to the same private network and allow access between them. On each PC choose **Multiplayer → Refresh Tailscale status**. Use the same version and matching profiles on each PC.
+
+### Host with the four mods
+
+1. Stop the original server and wait for it to save. Select your existing Round 22 or Herps 4 four-mod profile on Home. Keep its port lock, converted packages and model folders.
+2. Choose **Multiplayer → Host performance server**. Follow the folder selection steps below if prompted. Check the destination in the confirmation window. The launcher copies the source world once into a separate folder under `%LOCALAPPDATA%\Herspers Minecraft\servers`. Later sessions with that profile and source path resume the copy.
+3. The host verifies AdventureZ, Cataclysm and Stalwart Dungeons against the lock. Vantage runs on each client. Wait for **Done** and join using the matching profile. If the server asks you to review the EULA, use the path in the message.
+4. Type `stop` to save. To use the original server again, switch to its original profile. Back up the modded copy separately.
+
+### Villager transport
+
+Use an empty rideable minecart on rails. Move it into contact with an awake villager. A powered activator rail ejects the passenger. For multiplayer, run the updated engine on the host and each client.
 
 ### Host a game
 
