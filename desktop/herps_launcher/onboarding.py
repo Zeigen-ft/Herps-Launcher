@@ -104,7 +104,8 @@ def activate(app, name, dest):
         port_install.install(app,path,lock,consent=True)
         receipt,models=preview_runtime.discover(app,path)
         reviewed=preview_runtime.snapshot(app,receipt,models)
-        if reviewed['runtime']['sha256']!='09ff8b6d410ee170b0ac260e4ef64d465d1187d7a9ae929d111bd8ffdc16e1a4':
+        from herps_engine_payload import ENGINE_SHA
+        if reviewed['runtime']['sha256'] != ENGINE_SHA:
             raise ValueError('Unexpected mod engine')
         preview_runtime.select(app,receipt,models,approved=reviewed)
         app.config['profiles'].append(name)

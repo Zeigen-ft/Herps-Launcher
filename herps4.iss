@@ -1,15 +1,15 @@
 [Setup]
 AppId=HerpsLauncherFour
 AppName=Herps Launcher 4
-AppVersion=4.0.0
-VersionInfoVersion=4.0.0.0
+AppVersion=4.0.1
+VersionInfoVersion=4.0.1.0
 DefaultDirName={localappdata}\Programs\Herps 4
 DefaultGroupName=Herps Launcher 4
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=dist
-OutputBaseFilename=Herps-4.0.0-Windows-x64-Setup
+OutputBaseFilename=Herps-4.0.1-Windows-x64-Setup
 SetupIconFile=desktop\herps.ico
 UninstallDisplayIcon={app}\Herps Launcher.exe
 WizardStyle=modern

@@ -214,3 +214,47 @@ def resolve(app):
     if data["active"]["lock"] != data["lock"]:
         raise ValueError("Restore the original world pack lock")
     return validate(app, data["active"])
+
+
+ROUND22_ENGINE = "09ff8b6d410ee170b0ac260e4ef64d465d1187d7a9ae929d111bd8ffdc16e1a4"
+ARMOR_SHA = "1276e836fa91e64b32a4ac95e9dbd2c9f7413fc06dcb410db4e20aa38749f743"
+
+
+def launch_runtime(app, *, hosting=False):
+    """Keep reviewed packages intact while upgrading the known Round 22 executable."""
+    selected = resolve(app)
+    if not selected:
+        if hosting:
+            raise ValueError("Select the matching preview runtime in Mods before hosting.")
+        return None
+    binary, models = selected
+    bundled = Path(__file__).resolve().parents[1] / "engine" / "horizon-client.exe"
+    if not bundled.is_file():
+        if hosting:
+            raise ValueError("Reinstall Herps 4.0.1 to restore the modded server engine.")
+        return selected
+    from herps_engine_payload import ENGINE_SHA
+    current = core.digest(binary)
+    if current == ENGINE_SHA:
+        return selected
+    if current != ROUND22_ENGINE:
+        if hosting:
+            raise ValueError("Use a Round 22 or Herps 4 four-mod profile to host.")
+        return selected
+    if core.digest(bundled) != ENGINE_SHA:
+        raise ValueError("Reinstall Herps 4.0.1 to restore the verified game engine.")
+    armor = binary.with_name("herps-armor.json")
+    target = app.state / "runtimes" / ENGINE_SHA[:16]
+    if armor.is_file():
+        if core.digest(armor) != ARMOR_SHA:
+            raise ValueError("Restore the original converted armor file before playing.")
+        target = target / "armor"
+        copied = target / armor.name
+        if not copied.is_file() or core.digest(copied) != ARMOR_SHA:
+            core.atomic(copied, armor.read_bytes())
+    updated = target / bundled.name
+    if not updated.is_file() or core.digest(updated) != ENGINE_SHA:
+        core.atomic(updated, bundled.read_bytes())
+    if core.digest(updated) != ENGINE_SHA:
+        raise ValueError("Engine copy failed verification")
+    return updated, models

@@ -1,4 +1,4 @@
-Herps Launcher 4.0.0   |   Windows 10 and 11 x64
+Herps Launcher 4.0.1   |   Windows 10 and 11 x64
 
 1. Close older copies of Herps. Open Herps Launcher from Start.
    Portable users should extract the entire ZIP before opening Herps Launcher.exe.
@@ -19,8 +19,16 @@ the exact files and builds a local profile named herps4 or herps4_2 etc.
 Keep the converted data private. Press Play and create a NEW world. V toggles
 the HUD. These partial ports have simplified or absent mechanics and creatures.
 Use a different profile for Litematica. Clean startup uses a separate game folder.
-Multiplayer offers regular and performance hosting. Use compatible clients and
-world copies. Dedicated server parity for the four mods has not been verified.
+Modded multiplayer
+Stop the original server and connect to Tailscale. On each PC, select the
+matching four-mod profile. Keep the existing port lock. On the host, choose
+Multiplayer > Host performance server. If prompted, select the performance-server
+folder and the original server world containing level.dat. Check the copy path.
+Future sessions save to that same modded copy. Wait for Done before joining.
+Use stop in the console to save and exit. Live multiplayer remains unverified.
+
+On rails, an empty rideable cart can pick up an awake villager on contact.
+Use a powered activator rail to let the villager out.
 
 To return to a previous setup, select its profile on Home. Keep earlier game
 folders available while using profiles that refer to them. If a game folder

@@ -1,5 +1,6 @@
 from pathlib import Path
-import hashlib,zipfile,shutil
+import hashlib,zipfile,shutil,json
+from herps_launcher import core, preview_runtime
 ROOT=Path(__file__).resolve().parent
 def get(folder,pattern,sha):
     p,=folder.glob(pattern)
@@ -23,8 +24,27 @@ def assemble(inputs,dest):
         copy(z,'Herps R21/',('runtime/','launcher/.cache/targeted-content/','LICENSE','licenses/'),dest)
     launcher=dest/'launcher'
     shutil.copytree(ROOT/'desktop',launcher,dirs_exist_ok=True,ignore=shutil.ignore_patterns('__pycache__','*.pyc','*.exe'))
-    with get(inputs,'*Armor*.zip','fcdc1f38af9418cfa85c6e683aec4353ef3fce14f888a1b03d40c8c505d8b9ea') as z:
-        copy(z,'',('horizon-client.exe','runtime.json'),launcher/'engine')
+    for variant, folder in (("game", "game/Herspers-Minecraft"),
+                            ("felled", "felled/Herspers-Minecraft"),
+                            ("performance-server", "performance-server")):
+        root = dest / folder
+        binary = root / "bin/horizon-client.exe"
+        shutil.copyfile(inputs / variant / binary.name, binary)
+        metadata = root / "build-metadata.json"
+        data = json.loads(metadata.read_text())
+        entry = data["binaries"][binary.name]
+        entry["sha256"] = core.digest(binary)
+        entry["size"] = binary.stat().st_size
+        data["engine_source"]["villager_patch_sha256"] = core.digest(ROOT / "patches/villager-minecart.patch")
+        core.json_write(metadata, data)
+    shutil.copyfile(inputs / "litematica/horizon-client.exe", dest / "litematica/horizon-client.exe")
+    engine = launcher / "engine"
+    engine.mkdir()
+    binary = engine / "horizon-client.exe"
+    shutil.copyfile(inputs / "preview" / binary.name, binary)
+    manifest = preview_runtime.receipt(binary, core.target())
+    core.json_write(engine / "runtime.json", manifest)
+    (launcher / "herps_engine_payload.py").write_text(f'ENGINE_SHA="{manifest["sha256"]}"\n')
     digest=hashlib.sha256((dest/'litematica/horizon-client.exe').read_bytes()).hexdigest()
     (launcher/'herps_litematica_payload.py').write_text(f'SHA256="{digest}"\n')
     (launcher/'bin').mkdir()

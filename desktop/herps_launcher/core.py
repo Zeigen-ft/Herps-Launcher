@@ -529,8 +529,18 @@ class Launcher:
         settings = self.config.get("performance_server")
         if not settings:
             raise ValueError("Configure the performance server before hosting")
-        binary, world = self._performance_server_paths(settings)
-        self.check_host_ports(world.parent)
+        from . import modded_host, preview_runtime
+        world = Path(settings["world"]).resolve()
+        directory = modded_host.destination(self, world)
+        if directory:
+            safe_name(world.name)
+            if not directory.exists() and not (
+                    (world / "level.dat").is_file() and (world.parent / "server.properties").is_file()):
+                raise ValueError("Select a source world containing level.dat with server.properties one folder up.")
+            binary, models = preview_runtime.launch_runtime(self, hosting=True)
+        else:
+            binary, world = self._performance_server_paths(settings)
+            self.check_host_ports(world.parent)
         packaged = binary.name == "Herspers-Minecraft.exe"
         if packaged:
             Installation.inspect(binary.parent)
@@ -553,10 +563,14 @@ class Launcher:
             cmd = [str(binary), "--host-tailscale", "--server-dir", str(world.parent), "--port", str(settings["port"])]
             env = None
         else:
+            if directory:
+                world = modded_host.prepare(self, world, directory)
             cmd, env = perf_server.launch({
                 "data_dir": world.parent, "world": world.name, "resources": resources,
                 "bind": bind, "port": settings["port"],
             }, binary)
+            if directory:
+                env["HERPS_MODEL_PREVIEW_DIR"] = str(models)
         self.performance_host = subprocess.Popen(cmd, cwd=world.parent, env=env,
                                                  creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
         return address
@@ -747,8 +761,8 @@ class Launcher:
             self.check_client_ports(read_lock(self.port_lock_path), joining=bool(server))
         if installation is None:
             installation = self.installation()
-        from .preview_runtime import resolve
-        preview = None if clean else resolve(self)
+        from .preview_runtime import launch_runtime
+        preview = None if clean else launch_runtime(self)
         if environment is not None:
             environment.pop("HERPS_MODEL_PREVIEW_DIR", None)
             if preview:

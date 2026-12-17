@@ -1,6 +1,6 @@
 """Check extracted desktop payload on Windows, without starting a world."""
 from pathlib import Path
-import sys, os, tempfile, subprocess, runpy
+import json, sys, os, tempfile, subprocess, runpy
 base=Path(sys.argv[1]).resolve()
 sys.path.insert(0,str(base/'launcher'))
 os.environ['QT_QPA_PLATFORM']='offscreen'
@@ -8,17 +8,28 @@ from PySide6.QtWidgets import QApplication
 from herps_launcher import app,core,onboarding,schematic_client
 import four_pack, nbtlib, yaml
 from PySide6.QtCore import QTimer
-assert app.__version__=='4.0.0'
+assert app.__version__=='4.0.1'
 with tempfile.TemporaryDirectory() as d:
     os.environ['LOCALAPPDATA']=d
     for folder in ['game/Herspers-Minecraft','felled/Herspers-Minecraft','performance-server']:
-        core.Installation.inspect(base/folder)
+        installation = core.Installation.inspect(base/folder)
+        info = subprocess.check_output([str(installation.binary("horizon-client")), "--launch-api"], timeout=45)
+        assert json.loads(info)["minecraft"] == "26.3"
     schematic_client.verified(schematic_client.bundled())
     binary=base/'launcher/engine/horizon-client.exe'
     assert core.digest(binary)==four_pack.ENGINE_SHA
-    import json
     info=json.loads(subprocess.check_output([str(binary),'--launch-api'],timeout=45))
     assert info['minecraft']=='26.3'
+    assert core.perf_server.supports_private_bind(binary)
+    data = Path(d) / "server"
+    data.mkdir()
+    cmd, env = core.perf_server.launch(dict(data_dir=data, resources=Path(d), world="Survival",
+                                             bind="100.80.1.2", port=25565), binary)
+    subprocess.run(cmd + ["--initSettings"], env=env, cwd=data, check=True, timeout=45)
+    assert (data / "server.properties").is_file()
+    assert "eula=false" in (data / "eula.txt").read_text()
+    env["HERPS_PERF_BIND"] = "0.0.0.0"
+    assert subprocess.run(cmd + ["--initSettings"], env=env, cwd=data, timeout=45).returncode != 0
     subprocess.run([str(base/'launcher/bin/cargo-horizon-mod.exe'),'check',str(base/'launcher/vantage_hud.hmod')],check=True,timeout=60)
     assert (base/'launcher/bin/horizon-port-pack.exe').is_file()
     assert core.digest(base/'launcher/vantage_hud.hmod')=='5b6bc29be039306a313e7a3aedb7c45bd715ec390c6772e807175295c5df7f85'
@@ -29,7 +40,7 @@ with tempfile.TemporaryDirectory() as d:
         assert not onboarding.check(launcher)[1]
         w=app.Window(launcher)
         w.show()
-        assert '4.0.0' in w.windowTitle()
+        assert '4.0.1' in w.windowTitle()
         for size in [(800,520),(1280,720)]:
             w.resize(*size)
             for page in range(7):

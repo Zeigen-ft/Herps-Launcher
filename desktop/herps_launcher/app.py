@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, 
 from .core import Launcher, GAME, REVISION, build_native, pairs, read_json, tailscale, server_address
 from .javamods.page import JavaModsPage
 from .modpacks.page import ModpacksPage
-from . import __version__, schematic_client, desktop
+from . import __version__, schematic_client, desktop, modded_host
 from .core import Installation, archive
 
 STYLE = """
@@ -184,6 +184,8 @@ class Window(QMainWindow):
             self.java_mods.refresh_profile()
         if hasattr(self, "modpacks") and self.pages.currentWidget() is self.modpacks:
             self.modpacks.refresh_profile()
+        if hasattr(self, "performance_info"):
+            self.update_performance_info()
 
     def busy(self):
         return self.worker is not None or self.launcher.child is not None
@@ -748,9 +750,21 @@ class Window(QMainWindow):
 
     def update_performance_info(self):
         settings = self.launcher.config.get("performance_server")
-        self.performance_info.setText(
-            f"Performance world · {settings['world']}   (port {settings['port']})"
-            if settings else "Choose an existing world when you first host a performance server.")
+        if not settings:
+            self.performance_info.setText("Choose an existing world when you first host a performance server.")
+            return
+        world = Path(settings["world"])
+        try:
+            directory = modded_host.destination(self.launcher, world)
+        except (ValueError, OSError) as error:
+            self.performance_info.setText(str(error))
+            return
+        if directory:
+            label = "Modded world" if directory.exists() else "New modded copy"
+            world = directory / world.name
+        else:
+            label = "Performance world"
+        self.performance_info.setText(f"{label} · {world}   (port {settings['port']})")
 
     def tail_result(self, result):
         status = ("CONNECTED · " if result["connected"] else "OFFLINE · ") + result["message"] + " · " + ", ".join(result.get("ips", []))
@@ -788,6 +802,8 @@ class Window(QMainWindow):
 
     def host(self):
         self.require_idle()
+        if platform.system() == "Windows" and modded_host.four_pack(self.launcher):
+            return self.host_performance_server()
         self.start_work(lambda _: self.launcher.regular_host_installation(), self.open_host_console)
 
     def open_host_console(self, installation):
@@ -836,7 +852,18 @@ class Window(QMainWindow):
         prompt = QMessageBox(self)
         prompt.setWindowTitle("Start performance server?")
         prompt.setTextFormat(Qt.TextFormat.PlainText)
-        prompt.setText(f"Start on port {settings['port']} and save changes to this world?\n\n{settings['world']}\n\nServer program folder\n{settings['checkout']}")
+        world = Path(settings["world"])
+        directory = modded_host.destination(self.launcher, world)
+        if directory:
+            action = "Resume the modded copy" if directory.exists() else (
+                f"Stop the source server before continuing. Copy {world} once")
+            prompt.setText(
+                f"{action} and host on port {settings['port']}?\n\n"
+                f"Progress will be saved here\n{directory / world.name}\n\n"
+                "AdventureZ, Cataclysm and Stalwart Dungeons run on the host. "
+                "Vantage runs on clients. Everyone should join with the matching 4.0.1 profile.")
+        else:
+            prompt.setText(f"Start on port {settings['port']} and save changes to this world?\n\n{settings['world']}\n\nServer program folder\n{settings['checkout']}")
         prompt.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel)
         prompt.setDefaultButton(QMessageBox.StandardButton.Cancel)
         if prompt.exec() != QMessageBox.StandardButton.Yes:
@@ -1010,6 +1037,8 @@ class Window(QMainWindow):
         self.port_button.setText("Unpin port lock…" if self.launcher.port_lock_path.exists() else "Pin port lock…")
         self.java_mods.refresh_profile()
         self.modpacks.refresh_profile()
+        if hasattr(self, "performance_info"):
+            self.update_performance_info()
         try:
             self.mod_entries = self.launcher.mods()
             if self.launcher.schematic_payload:

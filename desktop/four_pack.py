@@ -10,6 +10,7 @@ import tempfile
 ROOT=Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT))
 from armor.convert import convert, JAR
+from herps_engine_payload import ENGINE_SHA
 from herps_launcher import core, port_lock, preview_runtime
 from ports.build_native_previews import build
 
@@ -19,8 +20,7 @@ EXPECTED={
     'stalwart': ('Stalwart Dungeons 1.2.8 for 1.20.1','c0b967220e751629da248151a30d8d21f9cf3afc6c92da0aa8bd838a05f8fd7a'),
     'cataclysm': ('Cataclysm 3.33 for 1.21.1',JAR)
 }
-ENGINE_SHA='09ff8b6d410ee170b0ac260e4ef64d465d1187d7a9ae929d111bd8ffdc16e1a4'
-ARMOR_SHA='1276e836fa91e64b32a4ac95e9dbd2c9f7413fc06dcb410db4e20aa38749f743'
+ARMOR_SHA = preview_runtime.ARMOR_SHA
 
 def inputs(folder):
     files={}
