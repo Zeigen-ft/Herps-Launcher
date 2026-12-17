@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QApplication
 from herps_launcher import app,core,onboarding,schematic_client
 import four_pack, nbtlib, yaml
 from PySide6.QtCore import QTimer
-assert app.__version__=='4.0.2'
+assert app.__version__=='4.0.3'
 with tempfile.TemporaryDirectory() as d:
     os.environ['LOCALAPPDATA']=d
     for folder in ['game/Herspers-Minecraft','felled/Herspers-Minecraft','performance-server']:
@@ -25,11 +25,11 @@ with tempfile.TemporaryDirectory() as d:
     data.mkdir()
     cmd, env = core.perf_server.launch(dict(data_dir=data, resources=Path(d), world="Survival",
                                              bind="100.80.1.2", port=25565), binary)
-    subprocess.run(cmd + ["--initSettings"], env=env, cwd=data, check=True, timeout=45)
+    subprocess.run(cmd + ["--initSettings"], stdin=subprocess.DEVNULL, env=env, cwd=data, check=True, timeout=45)
     assert (data / "server.properties").is_file()
     assert "eula=false" in (data / "eula.txt").read_text()
     env["HERPS_PERF_BIND"] = "0.0.0.0"
-    assert subprocess.run(cmd + ["--initSettings"], env=env, cwd=data, timeout=45).returncode != 0
+    assert subprocess.run(cmd + ["--initSettings"], stdin=subprocess.DEVNULL, env=env, cwd=data, timeout=45).returncode != 0
     subprocess.run([str(base/'launcher/bin/cargo-horizon-mod.exe'),'check',str(base/'launcher/vantage_hud.hmod')],check=True,timeout=60)
     assert (base/'launcher/bin/horizon-port-pack.exe').is_file()
     assert core.digest(base/'launcher/vantage_hud.hmod')=='5b6bc29be039306a313e7a3aedb7c45bd715ec390c6772e807175295c5df7f85'
@@ -40,13 +40,15 @@ with tempfile.TemporaryDirectory() as d:
         assert not onboarding.check(launcher)[1]
         w=app.Window(launcher)
         w.show()
-        assert '4.0.2' in w.windowTitle()
+        assert '4.0.3' in w.windowTitle()
         for size in [(800,520),(1280,720)]:
             w.resize(*size)
-            for page in range(7):
+            for page in range(8):
                 w.navigate(page)
                 qt.processEvents()
                 assert w.pages.currentIndex()==page
+        w.dx12_preset()
+        assert w.distance.value() == 12 and w.backend.currentText() == "dx12"
         w.close()
         return 0
     app.main=inspect

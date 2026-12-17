@@ -1,0 +1,189 @@
+name: Herps 4.0.3 desktop release
+on:
+  push:
+    branches: [release/herps-4.0.3]
+    paths: ['.github/workflows/release403.yml', 'desktop/**', 'mac401/**', 'smoke4.py', 'assemble4.py', 'herps4.iss', 'NOTES4.md', 'check402.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 115
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python check402.py
+      - name: Require successful native builds from the pinned engine commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          for id in 50118700791 50118700792; do
+            for i in {1..110}; do
+              if result=$(gh run view "$id" --json headSha,status,conclusion); then
+                test "$(jq -r .headSha <<< "$result")" = '38a1c9a71068c721d1ec092d30b1a0c8bf90e1f5'
+                if [[ $(jq -r .status <<< "$result") == completed ]]; then
+                  test "$(jq -r .conclusion <<< "$result")" = success
+                  break
+                fi
+              fi
+              sleep 60
+              test "$i" -lt 110
+            done
+          done
+  build:
+    needs: qualify
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python check402.py
+      - name: Retrieve pinned Windows engines and converters
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -eu
+          for variant in preview game felled performance-server; do
+            gh run download 50118700791 -n "engine-$variant" -D "inputs/$variant"
+          done
+          gh run download 49994649354 -n engine-litematica -D inputs/litematica
+          gh run download 49967390039 -n converters4 -D inputs
+          gh release download v3.0.0 -p 'Herps-Launcher-3.0.0-Windows-x64-Portable.zip' -D inputs
+          gh release download v3.1.0-r21 -p 'Herps-Launcher-3.1.0-R21-Windows-x64.zip' -D inputs
+      - run: python assemble4.py
+      - run: python repair403/native_smoke.py "bundle/Herps 4/launcher/engine/horizon-client.exe"
+      - name: Compile the Windows desktop entry point
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cd desktop
+          rc /fo icon.res icon.rc
+          cl /nologo /O2 /MT start.c icon.res user32.lib /link /subsystem:windows /out:"..\bundle\Herps 4\Herps Launcher.exe"
+      - name: Verify bundled engines and launcher
+        run: |
+          & ".\bundle\Herps 4\runtime\python.exe" -I -B smoke4.py "bundle\Herps 4"
+      - name: Produce installer and portable archive
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc /Qp herps4.iss
+          if ($LASTEXITCODE) {exit 1}
+          cd bundle
+          7z a -tzip -mx=5 "..\dist\Herps-4.0.3-Windows-x64-Portable.zip" "Herps 4" -bso0
+      - name: Verify a fresh per-user installation and portable ZIP
+        run: |
+          $setup = Start-Process ".\dist\Herps-4.0.3-Windows-x64-Setup.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="D:\Herps test"' -Wait -PassThru
+          if ($setup.ExitCode) {exit 1}
+          & "D:\Herps test\runtime\python.exe" -I -B smoke4.py "D:\Herps test"
+          if ($LASTEXITCODE) {exit 1}
+          7z t ".\dist\Herps-4.0.3-Windows-x64-Portable.zip" -bso0
+      - shell: bash
+        run: |
+          cd dist
+          sha256sum *.exe *.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Herps4
+          path: |
+            dist/*.zip
+            dist/*.exe
+          if-no-files-found: error
+  package:
+    needs: qualify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            label: Apple-Silicon
+            sha: dead1b97b6103550c3012ab9b2059671d50d01833c7ee9c008452ba5d03108a2
+          - runner: macos-15-intel
+            label: Intel
+            sha: 02388c27bacf3ff0996bbe2daf44780301314bf3cff2ed4b60ae8953215892a7
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      LABEL: ${{ matrix.label }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v6
+      - name: Install relocatable runtime and test launcher
+        run: |
+          uv python install 3.12.12 --install-dir "$RUNNER_TEMP/python" --no-bin
+          mv "$RUNNER_TEMP"/python/cpython-3.12.12-* runtime
+          uv pip install --python runtime/bin/python3 --target runtime/lib/python3.12/site-packages PySide6-Essentials==6.8.3 shiboken6==6.8.3 PyYAML==6.0.2 nbtlib==2.0.4 numpy==2.2.6
+          runtime/bin/python3 -I -B -c "import PySide6.QtWidgets, nbtlib, yaml"
+          runtime/bin/python3 -B test_host401.py
+      - name: Retrieve verified Mac preparation assets
+        run: |
+          gh release download v3.0.0 -p "Herps-Launcher-3.0.0-macOS-$LABEL.dmg" -O base.dmg
+          echo "${{ matrix.sha }}  base.dmg" | shasum -a 256 -c -
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/base" base.dmg
+          ditto "$RUNNER_TEMP/base/Herspers Minecraft.app" "Herspers Minecraft.app"
+          ditto "$RUNNER_TEMP/base/Herps Launcher.app/Contents/Frameworks/herps-host" herps-host
+          ditto "$RUNNER_TEMP/base/Herps Launcher.app/Contents/Resources/targeted-content" targeted-content
+          hdiutil detach "$RUNNER_TEMP/base"
+      - name: Retrieve native engine pair
+        run: |
+          for variant in mac preview; do
+            for attempt in {1..60}; do
+              if gh run download 50118700792 -n "${{ matrix.runner }}-$variant" -D "inputs/$variant-$attempt"; then
+                break
+              fi
+              sleep 45
+            done
+            mkdir "$variant"
+            tar xzf "inputs/$variant-$attempt/$variant.tgz" -C "$variant"
+          done
+      - run: python repair403/native_smoke.py preview/horizon-client
+      - name: Assemble, sign and verify installed app
+        run: python mac401/package.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Herps4-${{ matrix.label }}
+          path: |
+            Herps-*.dmg
+          if-no-files-found: error
+  publish:
+    needs: [build, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          cd dist
+          sha256sum *.exe *.zip *.dmg > SHA256SUMS.txt
+          test "$(wc -l < SHA256SUMS.txt)" -eq 4
+          sha256sum -c SHA256SUMS.txt
+          gh release create v4.0.3 --draft --target "$GITHUB_SHA" --title 'Herps Launcher 4.0.3 — Multiplayer performance and Live Diagnostics' --notes-file ../NOTES4.md *.exe *.zip *.dmg SHA256SUMS.txt
+          gh release edit v4.0.3 --draft=false --latest

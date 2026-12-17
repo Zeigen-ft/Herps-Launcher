@@ -31,7 +31,7 @@ def smoke():
         support = Path(temp)
         qt = QApplication([])
         launcher = MacLauncher(support)
-        assert app.__version__ == "4.0.2"
+        assert app.__version__ == "4.0.3"
         assert launcher.installation().root == root.parent / "Herspers Minecraft.app"
         assert not onboarding.check(launcher)[1]
         assert four_pack.TARGET == core.target()
@@ -48,13 +48,13 @@ def smoke():
             folder.mkdir()
             cmd, env = core.perf_server.launch(dict(data_dir=folder, resources=support,
                                                   world="World", bind="100.80.1.2", port=25565), client)
-            subprocess.run(cmd + ["--initSettings"], cwd=folder, env=env, check=True, timeout=60)
+            subprocess.run(cmd + ["--initSettings"], stdin=subprocess.DEVNULL, cwd=folder, env=env, check=True, timeout=60)
             assert "eula=false" in (folder / "eula.txt").read_text()
             env["HERPS_PERF_BIND"] = "0.0.0.0"
-            assert subprocess.run(cmd + ["--initSettings"], cwd=folder, env=env, timeout=60).returncode != 0
+            assert subprocess.run(cmd + ["--initSettings"], stdin=subprocess.DEVNULL, cwd=folder, env=env, timeout=60).returncode != 0
         window = app.Window(launcher)
         window.show()
-        for page in range(7):
+        for page in range(8):
             window.navigate(page)
             qt.processEvents()
             assert window.pages.currentIndex() == page

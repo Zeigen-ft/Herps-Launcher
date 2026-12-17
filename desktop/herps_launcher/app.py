@@ -907,6 +907,7 @@ class Window(QMainWindow):
             ("Desktop diagnostics", self.desktop_diagnostics),
             ("Check Rust toolchain", self.check_rust),
             ("Metal preset…", self.metal_preset) if platform.system() == "Darwin" else ("Felled preset…", self.felled_preset),
+            *([("DX12 · 12 chunks", self.dx12_preset)] if platform.system() == "Windows" else []),
             ("Open game data and saves", lambda: self.open_path(self.launcher.game)),
             ("Open .hnmod folder", lambda: self.open_path(self.launcher.game / "horizon-native-mods")),
             ("Open .hmod folder", lambda: self.open_path(self.launcher.game / "horizon-mods")),
@@ -964,6 +965,12 @@ class Window(QMainWindow):
                 self.source.setText(installation.matching_native_source(current))
                 self.details.setText("Game validated. Review the source path and save settings to apply.")
         self.start_work(lambda _: Installation.inspect(path), detected)
+
+    def dx12_preset(self):
+        self.require_idle()
+        self.distance.setValue(12)
+        self.backend.setCurrentText("dx12")
+        self.details.setText("DirectX 12 and 12 chunks selected. Save settings and restart the game to try this workaround for long freezes.")
 
     def metal_preset(self):
         self.require_idle()

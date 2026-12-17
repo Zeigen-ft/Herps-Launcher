@@ -2,6 +2,7 @@ name: Herps 4.0.3 Mac engines
 on:
   push:
     branches: [release/herps-4.0.3]
+    paths: ['patches/**', 'native/**', 'tools/**']
 permissions:
   contents: read
 jobs:

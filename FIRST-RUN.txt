@@ -1,4 +1,4 @@
-Herps Launcher 4.0.2   |   Windows 10 and 11 x64
+Herps Launcher 4.0.3   |   Windows 10 and 11 x64
 
 1. Close older copies of Herps. Open Herps Launcher from Start.
    Portable users should extract the entire ZIP before opening Herps Launcher.exe.
@@ -42,3 +42,8 @@ containing level.dat or select a recent world. Review the save destination.
 Select the original folder again to resume its separate server copy.
 After Done, enter whitelist add PlayerName for each player on a new copy.
 Type stop and wait for shutdown before switching. Back up your worlds first.
+
+If the game freezes or shows corrupted graphics on Windows, close the game.
+In Settings select DX12 · 12 chunks, then Save settings and relaunch.
+To revert, select your previous renderer and distance and save again.
+Live Diagnostics is optional. Reports stay on your computer unless you share them.
