@@ -1,0 +1,31 @@
+name: Herps 4 native Windows converters
+on:
+  push:
+    branches: [release/herps-4.0.0]
+    paths: [.github/workflows/toolchain4.yml]
+permissions:
+  contents: read
+env:
+  RUSTUP_TOOLCHAIN: 1.95.0
+  PYTHONUTF8: '1'
+jobs:
+  compile:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: rustup toolchain install 1.95.0 --profile minimal
+      - run: python tools/stage_model_preview.py --native-content D:/h4
+      - run: cargo build --locked --release --manifest-path D:/h4/Cargo.toml -p cargo-horizon-mod -p horizon-port-pack
+      - run: D:/h4/target/release/cargo-horizon-mod.exe check setup22/vantage_hud.hmod
+      - uses: actions/upload-artifact@v4
+        with:
+          name: converters4
+          path: |
+            D:/h4/target/release/cargo-horizon-mod.exe
+            D:/h4/target/release/horizon-port-pack.exe
+          if-no-files-found: error
