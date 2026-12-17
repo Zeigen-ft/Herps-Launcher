@@ -44,7 +44,7 @@ class Dashboard:
     def __init__(self, window):
         self.window = window
         self.app = window.launcher
-        box = window.page('Live Diagnostics', 'Monitor one game session locally. No uploads. Reports omit names, addresses, chat and file paths.')
+        box = window.page('Live Diagnostics V3', 'Monitor one game session locally. No uploads. Reports omit names, addresses, chat and file paths.')
         self.enable = QCheckBox('Record diagnostics on the next Play or Join')
         self.enable.toggled.connect(lambda checked: setattr(self.app,'record_next',checked))
         box.addWidget(self.enable)
@@ -116,6 +116,11 @@ class Dashboard:
             text = 'Previous session · current game is not monitored'
         self.status.setText(f"{text}   ·   {data['source']}   ·   {current.get('seconds',0):.0f} s   {data['warning']}")
         notes = []
+        for labels in [('engine', 'transport', 'render_distance', 'simulation_distance'),
+                       ('frame_p95_ms', 'action_ack_p95_ms', 'net_depth_max', 'pending', 'oldest_pending_ms')]:
+            line = '   ·   '.join(f"{k.replace('_',' ')} {current[k]}" for k in labels if k in current)
+            if line:
+                notes.append(line)
         for row in reversed(rows):
             parts = [f'{key} ×{count}' for key,count in row['events'].items()]
             if row['action_ack_max_ms'] is not None:

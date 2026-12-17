@@ -820,11 +820,11 @@ class Launcher:
             if getattr(self, 'record_next', False):
                 from .live_diagnostics import Monitor
                 trace = bool(env.get("HERPS_MODEL_PREVIEW_DIR"))
-                if trace:
-                    env["HERPS_LATENCY_TRACE"] = "1"
-                else:
+                env["HERPS_LATENCY_TRACE"] = "1"
+                if not trace:
                     env["HORIZON_SPIKES"] = "0"
                 monitor = Monitor(self.state / "diagnostics" / log_path.with_suffix(".json").name, trace)
+                monitor.metrics.gauges["engine_sha256"] = digest(Path(args[0]))
             self.log_stream = log_path.open("wb")
             self.session = {"started": time.time(), "profile": self.config["profile"], "log": str(log_path), "clean": clean}
             json_write(self.pending_file, self.session)

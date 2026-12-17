@@ -10,7 +10,20 @@ import time
 
 from .core import atomic
 
-TRACE = re.compile(rb"HERPS6 (\d{1,19}) (frame|tick|tick_end|intent|send|writer_done|ack|dispatch|processed|menu|content) \d+ (-?\d+) -?\d+$")
+TRACE = re.compile(rb"HERPS6 (\d{1,19}) ([a-z_]{1,24}) (\d{1,10}) (-?\d{1,11}) (-?\d{1,11})$")
+DURATIONS = {"mesh_us", "gpu_wait_us", "decode_us", "insert_us", "upload_us",
+             "oldest_us", "trace_us", "poll_us", "render_us"}
+DEPTHS = {"mesh_depth", "net_depth", "decode_depth", "upload_depth"}
+
+
+def distribution(values):
+    """Nearest ranks over individual observations in this report interval."""
+    ordered = sorted(values)
+    if not ordered:
+        return {}
+    return {f"p{p}": round(ordered[(len(ordered)*p-1)//100], 3) for p in (50, 95, 99)}
+
+
 SLOW = re.compile(rb"Horizon: slow (frame|tick) (\d{1,8}(?:\.\d+)?) ms")
 EVENTS = (
     (b"block models incomplete", "Block model fallback"),
@@ -37,6 +50,17 @@ class Metrics:
         self.trace = trace
         self.previous = self.tick = None
         self.actions = {}
+        self.received = {}
+        self.replies = {}
+        self.read = {}
+        self.applied = {}
+        self.latest = 0
+        self.last_tick = None
+        self.gauges = {}
+        self.peak_action = {}
+        self.parse_ns = 0
+        self.trace_seen = False
+        self.stages = deque(maxlen=512)
         self.peaks = {}
         self.frames = 0
         self.timings = []
@@ -53,48 +77,136 @@ class Metrics:
         if value >= 0:
             self.peaks[key] = max(value, self.peaks.get(key, 0))
 
-    def feed(self, raw):
-        """Return False only for instrumentation lines kept out of the game log."""
-        line = raw.strip()
-        if b"System chat:" in line or b"[CHAT]" in line:
-            return True
-        match = TRACE.fullmatch(line) if self.trace else None
-        if match:
-            stamp, kind, seq = match.groups()
-            now = int(stamp)
-            if kind == b"frame":
-                self.frames += 1
-                if self.previous is not None and now > self.previous:
-                    self.frame((now-self.previous)/1000)
-                self.previous = now
-            elif kind == b"tick":
-                self.tick = now
-            elif kind == b"tick_end" and self.tick is not None:
-                self.server_tick((now-self.tick)/1000)
-                self.tick = None
-            elif kind == b"intent":
-                if len(self.actions) >= 512:
-                    self.actions.pop(next(iter(self.actions)))
-                self.actions[seq] = {"intent": now}
-            elif kind == b"send" and seq in self.actions:
-                action = self.actions[seq]
-                action["send"] = now
-                self.record_peak("intent_to_send_max_ms", (now-action["intent"])/1000)
-            elif kind == b"writer_done" and seq in self.actions:
-                action = self.actions[seq]
-                action["written"] = now
-                if "send" in action:
-                    self.record_peak("write_max_ms", (now-action["send"])/1000)
-            elif kind == b"ack" and seq in self.actions:
-                action = self.actions.pop(seq)
+    def remember(self, table, key, value):
+        if key not in table and len(table) >= 4096:
+            table.pop(next(iter(table)))
+            self.event("Trace capacity exceeded")
+        table[key] = value
+
+    @staticmethod
+    def covered(table, conn, seq):
+        for key in list(table):
+            if key[0] == conn and key[1] <= seq:
+                yield key, table.pop(key)
+
+    def trace_event(self, now, kind, conn, seq, value):
+        self.latest = max(self.latest, now)
+        key = conn, seq
+        if kind in {"intent", "send", "writer_done", "receive", "dispatch", "processed",
+                    "reply", "reply_written", "ack_read", "ack", "reconciled", "menu", "content"}:
+            if len(self.stages) == self.stages.maxlen:
+                self.event("Stage history truncated")
+            self.stages.append([now, kind, conn, seq])
+
+        if kind == "session":
+            if self.actions:
+                self.event("Pending actions at session change")
+            self.actions.clear()
+            self.read.clear()
+            self.applied.clear()
+            self.gauges.update(connection=conn, build=seq,
+                               engine="4.0.3" if seq == 403 else "unknown",
+                               transport="integrated" if value else "remote TCP")
+        elif kind == "frame":
+            if seq > 0:
+                self.gauges.update(render_distance=seq, simulation_distance=value)
+            self.frames += 1
+            if self.previous is not None and now > self.previous:
+                self.frame((now-self.previous)/1000)
+            self.previous = now
+        elif kind == "state":
+            self.gauges.update(focused=bool(seq), paused=bool(value))
+            if not seq or value:
+                self.event("Unfocused or paused")
+        elif kind == "tick":
+            if self.last_tick is not None:
+                self.record_peak("tick_interval_max_ms", (now-self.last_tick)/1000)
+            self.tick = self.last_tick = now
+        elif kind == "tick_end" and self.tick is not None:
+            self.server_tick((now-self.tick)/1000)
+            self.tick = None
+        elif kind in DURATIONS:
+            self.record_peak(kind[:-3]+"_max_ms", value/1000)
+        elif kind in DEPTHS:
+            self.record_peak(kind+"_max", value)
+            if kind == "net_depth" and seq:
+                self.event("Reader at capacity")
+        elif kind == "intent":
+            self.remember(self.actions, key, {"intent": now})
+        elif kind == "send" and key in self.actions:
+            action = self.actions[key]
+            action["send"] = now
+            self.record_peak("intent_to_send_max_ms", (now-action["intent"])/1000)
+        elif kind == "writer_done" and key in self.actions:
+            action = self.actions[key]
+            action["written"] = now
+            if "send" in action:
+                self.record_peak("write_max_ms", (now-action["send"])/1000)
+        elif kind == "receive":
+            self.remember(self.received, key, {"receive": now})
+        elif kind in ("dispatch", "processed") and key in self.received:
+            action = self.received[key]
+            action[kind] = now
+            start = action.get("dispatch" if kind == "processed" else "receive")
+            if start is not None:
+                self.record_peak(kind+"_max_ms", (now-start)/1000)
+        elif kind == "reply":
+            self.record_peak("writer_pending_bytes_max", value)
+            for _, action in self.covered(self.received, conn, seq):
+                self.record_peak("server_ack_max_ms", (now-action["receive"])/1000)
+                if "processed" in action:
+                    self.record_peak("processed_to_reply_max_ms", (now-action["processed"])/1000)
+            self.remember(self.replies, key, now)
+        elif kind == "reply_written":
+            start = self.replies.pop(key, None)
+            if start is not None:
+                self.record_peak("reply_write_max_ms", (now-start)/1000)
+        elif kind == "ack_read":
+            self.remember(self.read, key, now)
+        elif kind == "ack":
+            read = self.read.pop(key, None)
+            self.remember(self.applied, key, now)
+            if read is not None:
+                self.record_peak("client_ack_queue_max_ms", (now-read)/1000)
+            for (c, n), action in self.covered(self.actions, conn, seq):
                 delay = (now-action["intent"])/1000
                 if "written" in action:
                     self.record_peak("write_to_ack_max_ms", (now-action["written"])/1000)
+                    if read is not None:
+                        self.record_peak("write_to_read_max_ms", (read-action["written"])/1000)
                 if delay >= 0:
+                    if not self.acks or delay > self.peak_action["delay_ms"]:
+                        self.peak_action = dict(connection=c, sequence=n, acknowledged_through=seq,
+                                                delay_ms=delay, timestamps_us=dict(action, read=read, ack=now))
                     self.acks.append(delay)
+        elif kind == "reconciled":
+            start = self.applied.pop(key, None)
+            if start is not None:
+                self.record_peak("reconciliation_max_ms", (now-start)/1000)
+                if (self.peak_action.get("connection"), self.peak_action.get("acknowledged_through")) == key:
+                    self.peak_action["timestamps_us"]["reconciled"] = now
+
+    def feed(self, raw):
+        start = time.perf_counter_ns()
+        try:
+            return self._feed(raw)
+        finally:
+            self.parse_ns += time.perf_counter_ns()-start
+
+    def _feed(self, raw):
+        line = raw.strip()
+        if b"System chat:" in line or b"[CHAT]" in line:
+            return True
+        match = TRACE.fullmatch(line)
+        if match:
+            self.trace_seen = self.trace = True
+            stamp, kind, conn, seq, value = match.groups()
+            self.trace_event(int(stamp), kind.decode("ascii"), int(conn), int(seq), int(value))
             return False
         slow = SLOW.search(line)
-        if slow and not self.trace:
+        if slow and self.trace_seen:
+            return False
+        if slow and not self.trace_seen:
             value = float(slow[2])
             if slow[1] == b"frame":
                 self.frames += 1
@@ -104,7 +216,11 @@ class Metrics:
             return False
         lower = line.lower()
         if b"multiplayer login accepted" in lower or b"play connection ended" in lower:
+            if self.actions:
+                self.event("Pending actions at session change")
             self.actions.clear()
+            self.read.clear()
+            self.applied.clear()
         if b"multiplayer backlog" in lower:
             for field in ("events", "mesh_pending", "gpu_uploads_pending"):
                 number = re.search(rb"\b" + field.encode() + rb"=(\d{1,9})\b", lower)
@@ -141,6 +257,20 @@ class Metrics:
         data = dict(fps=round(fps,1) if fps is not None else None,
                     frame_max_ms=peak(self.timings), local_tick_max_ms=peak(self.ticks),
                     action_ack_max_ms=peak(self.acks), events=dict(self.events))
+        data.update(self.gauges)
+        data.update(parser_ms=round(self.parse_ns/1e6, 3), frame_count=len(self.timings),
+                    action_count=len(self.acks), pending=len(self.actions),
+                    oldest_pending_ms=max(((self.latest-a["intent"])/1000
+                                           for a in self.actions.values()), default=0))
+        if self.stages:
+            data["stages_us"] = list(self.stages)
+            self.stages.clear()
+        if self.peak_action:
+            data["slowest_action"] = self.peak_action
+        for label, values in (("frame", self.timings), ("action_ack", self.acks)):
+            data.update({label+"_"+k+"_ms": v for k,v in distribution(values).items()})
+        self.peak_action = {}
+        self.parse_ns = 0
         self.frames = 0
         data.update({key: round(value, 3) for key, value in self.peaks.items()})
         self.peaks.clear()
@@ -262,7 +392,7 @@ class Monitor:
 
     def report(self):
         with self.lock:
-            return dict(started_utc=self.utc, status=self.status, exit_code=self.code,
+            return dict(schema=3, started_utc=self.utc, status=self.status, exit_code=self.code,
                         source='rendered frame intervals' if self.metrics.trace else 'estimated loop FPS and CPU frame time',
                         scope='Game process. Last 300 samples. Null means unavailable.',
                         warning=self.error, totals=dict(self.metrics.total), samples=list(self.history))
@@ -294,7 +424,7 @@ class Monitor:
                 with self.lock:
                     row = self.metrics.sample(now-last)
                     row.update(info, seconds=round(now-self.started,2))
-                    if not end or row['events'] or row['fps'] is not None or not self.history:
+                    if not end or row['events'] or row['fps'] is not None or 'stages_us' in row or row['action_count'] or row['local_tick_max_ms'] is not None or not self.history:
                         self.history.append(row)
                 last = now
                 if end:
