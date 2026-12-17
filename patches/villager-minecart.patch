@@ -1,0 +1,361 @@
+diff --git a/crates/horizon-client/src/game/commands.rs b/crates/horizon-client/src/game/commands.rs
+index 4266c5f..a3be0cc 100644
+--- a/crates/horizon-client/src/game/commands.rs
++++ b/crates/horizon-client/src/game/commands.rs
+@@ -1949,7 +1949,12 @@ impl Game<'_> {
+                     self.boat_removed(&b);
+                 }
+             }
+-            Target::Cart(id) => self.carts.retain(|c| c.id != id),
++            Target::Cart(id) => {
++                if let Some(i) = self.carts.iter().position(|c| c.id == id) {
++                    let c = self.carts.remove(i);
++                    self.eject_cart_mobs(&c);
++                }
++            }
+             Target::Other(id) => self.others.retain(|o| o.id != id),
+             Target::Crystal(id) => self.kill_crystal(id),
+             Target::Dragon(id) => self.kill_dragon(id),
+diff --git a/crates/horizon-client/src/game/commands/world_cmds.rs b/crates/horizon-client/src/game/commands/world_cmds.rs
+index 25e3a3f..bfc8b43 100644
+--- a/crates/horizon-client/src/game/commands/world_cmds.rs
++++ b/crates/horizon-client/src/game/commands/world_cmds.rs
+@@ -1254,6 +1254,8 @@ impl Game<'_> {
+         };
+         Some(if self.boats.iter().any(|b| b.id == id) {
+             Target::Boat(id)
++        } else if self.carts.iter().any(|c| c.id == id) {
++            Target::Cart(id)
+         } else {
+             Target::Mob(id)
+         })
+@@ -1271,6 +1273,8 @@ impl Game<'_> {
+         let (width, yaw) = (f64::from(self.mobs[i].width()), self.mobs[i].yaw);
+         let at = if let Some(b) = self.boats.iter().position(|b| b.id == v) {
+             self.boat_dismount_target(b, width, yaw)
++        } else if let Some(c) = self.carts.iter().find(|c| c.id == v) {
++            self.cart_dismount_target(c)
+         } else if let Some(m) = self.mobs.iter_mut().find(|m| m.id == v) {
+             m.extra.rider = None;
+             // Entity.getDismountLocationForPassenger: on top of the vehicle.
+diff --git a/crates/horizon-client/src/game/lan_actions.rs b/crates/horizon-client/src/game/lan_actions.rs
+index 72b651e..5d8960f 100644
+--- a/crates/horizon-client/src/game/lan_actions.rs
++++ b/crates/horizon-client/src/game/lan_actions.rs
+@@ -2285,7 +2285,8 @@ impl Game<'_> {
+                 // side, so the ray meets the boat before them (the server
+                 // attacks the entity it is sent).
+                 let carries = u32::try_from(id).is_ok_and(|v| {
+-                    self.boats.iter().any(|b| b.id == v) && !self.boat_mobs(v).is_empty()
++                    (self.boats.iter().any(|b| b.id == v) || self.carts.iter().any(|c| c.id == v))
++                        && self.mobs.iter().any(|m| m.extra.mount == Some(v))
+                 });
+                 if carries {
+                     let near = |k: usize| eye[k].clamp(lo[k] + 0.01, hi[k] - 0.01);
+diff --git a/crates/horizon-client/src/game/minecarts.rs b/crates/horizon-client/src/game/minecarts.rs
+index a6d27d4..d4901ea 100644
+--- a/crates/horizon-client/src/game/minecarts.rs
++++ b/crates/horizon-client/src/game/minecarts.rs
+@@ -11,7 +11,8 @@ use horizon_client::{
+     containers::BlockEntity,
+     items::{ItemStack, Items},
+     mesher::Vertex,
+-    mobs::{Part, anim::Poses},
++    mobs::{Part, Who, anim::Poses, riders},
++    scoreboard::pushable_by,
+     particles::{ParticleOptions, ParticleType},
+     sound_engine::{CartSound, SoundEngine, SoundInstance, Sounds},
+ };
+@@ -439,7 +440,7 @@ impl Game<'_> {
+     /// `OldMinecartBehavior.moveAlongTrack`.
+     fn move_along_track(&mut self, c: &mut Minecart, pos: [i32; 3], rail: &Rail, intent: [f64; 2]) {
+         c.fall_distance = 0.0;
+-        let ridden = Some(c.id) == self.riding;
++        let ridden = self.vehicle_occupied(c.id);
+         let (x, z) = (c.position.x, c.position.z);
+         let old = self.rail_pos(x, c.position.y, z);
+         let mut y = f64::from(pos[1]);
+@@ -595,6 +596,11 @@ impl Game<'_> {
+         let pos = self.rail_block(c.position);
+         if let Some(rail) = self.rail(pos[0], pos[1], pos[2]) {
+             self.move_along_track(c, pos, &rail, intent);
++            if c.kind == CartKind::Rideable
++                && !(&*rail.name == "minecraft:activator_rail" && rail.powered)
++            {
++                self.pick_up_villager(c);
++            }
+             if &*rail.name == "minecraft:activator_rail" {
+                 self.activate_cart(c, rail.powered);
+             }
+@@ -659,10 +665,41 @@ impl Game<'_> {
+         }
+         true
+     }
++    fn pick_up_villager(&mut self, c: &Minecart) {
++        if self.vehicle_occupied(c.id) {
++            return;
++        }
++        let area = c.bounds().inflate(Vec3::new(0.2, 0.0, 0.2));
++        let teams = self.mob_teams();
++        let rider = self.mobs.iter().position(|m| {
++            riders::can_board_cart(m)
++                && m.bounds().intersects(area)
++                && pushable_by(None, teams.of(Who::Mob(m.id)), true)
++        });
++        drop(teams);
++        if let Some(i) = rider {
++            let id = self.mobs[i].id;
++            riders::seat_in_cart(&mut self.mobs[i], c.id, c.position, c.previous);
++            self.break_leash(id, true, false);
++        }
++    }
++
++    pub(super) fn eject_cart_mobs(&mut self, c: &Minecart) {
++        if self.mobs.iter().any(|m| m.extra.mount == Some(c.id)) {
++            let at = self.cart_dismount_target(c);
++            for m in &mut self.mobs {
++                if m.extra.mount == Some(c.id) {
++                    riders::stop_riding(m, Some(at));
++                }
++            }
++        }
++    }
++
+     /// `activateMinecart` on an activator rail.
+     fn activate_cart(&mut self, c: &mut Minecart, powered: bool) {
+         match c.kind {
+             CartKind::Rideable if powered => {
++                self.eject_cart_mobs(c);
+                 if self.riding == Some(c.id) {
+                     self.riding = None;
+                 }
+@@ -857,6 +894,7 @@ impl Game<'_> {
+                     self.perform_cart_command(id);
+                 }
+             } else {
++                self.eject_cart_mobs(&c);
+                 self.carts.remove(i);
+             }
+         }
+@@ -975,7 +1013,14 @@ impl Game<'_> {
+     /// `getDismountLocationForPassenger`: beside the cart (across its facing), else on top.
+     pub(super) fn dismount_cart(&mut self, i: usize) {
+         self.riding = None;
+-        let c = &self.carts[i];
++        let target = self.cart_dismount_target(&self.carts[i]);
++        if let Some(p) = self.player.as_mut() {
++            p.position = target;
++            p.velocity = Vec3::ZERO;
++        }
++    }
++
++    pub(super) fn cart_dismount_target(&self, c: &Minecart) -> Vec3 {
+         let (bx, by, bz) = (
+             c.position.x.floor() as i32,
+             c.position.y.floor() as i32,
+@@ -1020,11 +1065,7 @@ impl Game<'_> {
+             }
+         }
+         let top = c.bounds().max_position().y;
+-        let target = target.unwrap_or(Vec3::new(c.position.x, top, c.position.z));
+-        if let Some(p) = self.player.as_mut() {
+-            p.position = target;
+-            p.velocity = Vec3::ZERO;
+-        }
++        target.unwrap_or(Vec3::new(c.position.x, top, c.position.z))
+     }
+     /// `MinecartItem.useOn`: a cart on the clicked rail.
+     pub(super) fn place_minecart(&mut self, hit: &Hit, stack: &ItemStack) -> bool {
+@@ -1106,7 +1147,7 @@ impl Game<'_> {
+         let held = self.held().cloned();
+         match self.carts[i].kind {
+             CartKind::Rideable => {
+-                if sneaking || self.riding.is_some() || self.ridden_by_guest(self.carts[i].id) {
++                if sneaking || self.riding.is_some() || self.vehicle_occupied(self.carts[i].id) {
+                     return false;
+                 }
+                 self.riding = Some(self.carts[i].id);
+@@ -1266,6 +1307,7 @@ impl Game<'_> {
+         let destroyed = creative || c.damage > 40.0;
+         if destroyed {
+             let mut c = self.carts.remove(i);
++            self.eject_cart_mobs(&c);
+             let speed = c.velocity.x * c.velocity.x + c.velocity.z * c.velocity.z;
+             if c.kind == CartKind::Tnt && (fire || speed >= f64::from(0.01f32)) {
+                 // MinecartTNT.destroy: prime instead of breaking.
+diff --git a/crates/horizon-client/src/game/nether_portal.rs b/crates/horizon-client/src/game/nether_portal.rs
+index 88b5666..cfb5ce5 100644
+--- a/crates/horizon-client/src/game/nether_portal.rs
++++ b/crates/horizon-client/src/game/nether_portal.rs
+@@ -792,7 +792,7 @@ impl Game<'_> {
+         Some(self.entity_plan(entry, c.position, width, height, false))
+     }
+     /// Whether the player, a server player or a mob rides vehicle `id`.
+-    fn vehicle_occupied(&self, id: u32) -> bool {
++    pub(super) fn vehicle_occupied(&self, id: u32) -> bool {
+         self.riding == Some(id)
+             || self.ridden_by_guest(id)
+             || self.mobs.iter().any(|m| m.extra.mount == Some(id))
+diff --git a/crates/horizon-client/src/game/passengers.rs b/crates/horizon-client/src/game/passengers.rs
+index 35d6bf5..693a6d1 100644
+--- a/crates/horizon-client/src/game/passengers.rs
++++ b/crates/horizon-client/src/game/passengers.rs
+@@ -38,7 +38,8 @@ impl Game<'_> {
+                 m.extra.boarding_cooldown -= 1;
+             }
+         }
+-        let boats: std::collections::HashSet<u32> = self.boats.iter().map(|b| b.id).collect();
++        let vehicles: std::collections::HashSet<u32> = self.boats.iter().map(|b| b.id)
++            .chain(self.carts.iter().map(|c| c.id)).collect();
+         let index: HashMap<u32, usize> = self
+             .mobs
+             .iter()
+@@ -54,7 +55,7 @@ impl Game<'_> {
+             // `remote_set_passengers`, which seats them in `position_riders`.
+             let valid = self.mobs[i].alive()
+                 && !self.mobs[i].removed
+-                && (boats.contains(&v)
++                && (vehicles.contains(&v)
+                     || index
+                         .get(&v)
+                         .is_some_and(|&j| self.mobs[j].alive() && !self.mobs[j].removed));
+@@ -76,6 +77,13 @@ impl Game<'_> {
+     /// no passenger's position.
+     pub(super) fn position_riders(&mut self) {
+         self.seat_boat_mobs();
++        for m in &mut self.mobs {
++            if let Some(id) = m.extra.mount
++                && let Some(c) = self.carts.iter().find(|c| c.id == id)
++            {
++                riders::seat_in_cart(m, id, c.position, c.previous);
++            }
++        }
+         let index: HashMap<u32, usize> = self
+             .mobs
+             .iter()
+diff --git a/crates/horizon-client/src/game/persist.rs b/crates/horizon-client/src/game/persist.rs
+index 721aec5..f07449d 100644
+--- a/crates/horizon-client/src/game/persist.rs
++++ b/crates/horizon-client/src/game/persist.rs
+@@ -466,10 +466,15 @@ impl Game<'_> {
+                         let kind = super::minecarts::CartKind::from_id(k).unwrap();
+                         let id = self.next_entity + 1;
+                         if let Some(mut c) = super::minecarts::Minecart::from_nbt(&tag, id, kind) {
++                            let mut tag = tag;
++                            let riders = self.take_mob_passengers(&mut tag);
+                             self.roll_cart_loot(&mut c, &tag);
+                             self.next_entity = id;
+                             self.remember(id, uuid, tag);
+                             self.carts.push(c);
++                            for rider in riders {
++                                self.load_mob(rider, Some(id));
++                            }
+                         }
+                     }
+                     "minecraft:ominous_item_spawner" => self.load_ominous_item_spawner(tag),
+@@ -944,7 +949,7 @@ impl Game<'_> {
+                     && self.mobs[i]
+                         .extra
+                         .mount
+-                        .is_none_or(|v| self.boats.iter().all(|b| b.id != v))
++                        .is_none_or(|v| self.boats.iter().all(|b| b.id != v) && self.carts.iter().all(|c| c.id != v))
+                     && keys.contains(&chunk_of(self.mobs[i].position))
+                     && self.mobs[i].alive()
+                     && !self.mobs[i].removed
+@@ -1080,7 +1085,8 @@ impl Game<'_> {
+                 out.entry(chunk_of(at)).or_default().push(tag);
+             }
+         }
+-        for c in &self.carts {
++        for i in 0..self.carts.len() {
++            let c = &self.carts[i];
+             if keys.contains(&chunk_of(c.position)) {
+                 let uuid = self
+                     .persist
+@@ -1088,8 +1094,10 @@ impl Game<'_> {
+                     .get(&c.id)
+                     .copied()
+                     .unwrap_or_else(random_uuid);
+-                let tag = c.to_nbt(uuid, self.persist.raw.get(&c.id));
+-                out.entry(chunk_of(c.position)).or_default().push(tag);
++                let mut tag = c.to_nbt(uuid, self.persist.raw.get(&c.id));
++                let chunk = chunk_of(c.position);
++                self.put_mob_passengers(&mut tag, c.id);
++                out.entry(chunk).or_default().push(tag);
+             }
+         }
+         for a in &self.armor_stands {
+@@ -1239,7 +1247,7 @@ impl Game<'_> {
+                     let r = self.mob_root(i);
+                     match self.mobs[r].extra.mount {
+                         Some(v) if removed.contains(&v) => true,
+-                        Some(v) if self.boats.iter().any(|b| b.id == v) => false,
++                        Some(v) if self.boats.iter().any(|b| b.id == v) || self.carts.iter().any(|c| c.id == v) => false,
+                         _ => gone(self.mobs[r].position),
+                     }
+                 })
+diff --git a/crates/horizon-client/src/mobs/riders.rs b/crates/horizon-client/src/mobs/riders.rs
+index f94c8ab..d9bb119 100644
+--- a/crates/horizon-client/src/mobs/riders.rs
++++ b/crates/horizon-client/src/mobs/riders.rs
+@@ -17,6 +17,28 @@ const BOARDING_COOLDOWN: i32 = 60;
+ /// `Piglin.startRiding`: how many baby piglins stack on one hoglin.
+ const MAX_PASSENGERS_ON_ONE_HOGLIN: i32 = 3;
+ 
++/// An empty rideable cart can pick up one awake villager on contact.
++pub fn can_board_cart(m: &Mob) -> bool {
++    m.species() == Species::Villager
++        && !m.removed
++        && m.pushable()
++        && !super::villager::sleeping(m)
++        && m.extra.mount.is_none()
++        && m.extra.boarding_cooldown <= 0
++}
++
++pub fn seat_in_cart(m: &mut Mob, id: u32, position: Vec3, previous: Vec3) {
++    let offset = Vec3::new(0.0, 0.1875 - vehicle_attachment(m), 0.0);
++    m.extra.mount = Some(id);
++    m.extra.passenger = true;
++    m.position = position.add_vector(offset);
++    m.previous = previous.add_vector(offset);
++    m.velocity = Vec3::ZERO;
++    m.fall_distance = 0.0;
++    m.on_ground = false;
++    m.ai.nav.stop();
++}
++
+ /// `LivingEntity.getScale`: the `minecraft:scale` the server sent on any
+ /// living entity (`extra.model_scale`, 0 when none came), 1 when unset.
+ fn scale(m: &Mob) -> f64 {
+@@ -354,6 +376,31 @@ mod tests {
+         let [x, _, z] = rotated(behind, 90.0);
+         assert!((x - 0.0625).abs() < 1e-9 && z.abs() < 1e-9);
+     }
++    #[test]
++    fn villager_cart_boarding_and_dismount() {
++        let mut kind = (*crate::mobs::sensor_scan_tests::kind()).clone();
++        kind.species = Species::Villager;
++        kind.id = "minecraft:villager".into();
++        let mut m = Mob::new(1, std::sync::Arc::new(kind), Vec3::ZERO, 0.0);
++        assert!(can_board_cart(&m));
++        let at = Vec3::new(4.0, 64.0, 8.0);
++        seat_in_cart(&mut m, 7, at, Vec3::ZERO);
++        assert_eq!(m.extra.mount, Some(7));
++        assert!(m.extra.passenger);
++        assert!(!can_board_cart(&m));
++        assert_eq!(m.position.x, at.x);
++        assert_eq!(m.previous.x, 0.0);
++        stop_riding(&mut m, Some(at));
++        assert!(!m.extra.passenger);
++        assert_eq!(m.extra.mount, None);
++        assert_eq!(m.position.y, at.y);
++        assert!(!can_board_cart(&m));
++        m.extra.boarding_cooldown = 0;
++        assert!(can_board_cart(&m));
++        m.removed = true;
++        assert!(!can_board_cart(&m));
++    }
++
+     fn npc(scale: f32) -> Mob {
+         let mut kind = (*crate::mobs::sensor_scan_tests::kind()).clone();
+         kind.id = "minecraft:player".into();

@@ -1,0 +1,38 @@
+"""Build the four Windows engine variants from their original patch sets."""
+from pathlib import Path
+import json
+import shutil
+import subprocess
+import sys
+
+from prepare_upstream import ROOT, prepare
+from stage_model_preview import replace_once
+
+
+def stage(variant, destination):
+    if variant == "preview":
+        subprocess.run([sys.executable, "tools/stage_model_preview.py", "--native-content",
+                        str(destination)], check=True)
+        # Enforce the private address even when server.properties has a stale IP.
+        source = destination / "crates/horizon-client/src/game/dedicated.rs"
+        replace_once(source, "    props.store(&settings)?;", """    props.store(&settings)?;
+    let mut props = props;
+    if let Some(value) = std::env::var_os("HERPS_PERF_BIND") {
+        let ip: std::net::Ipv4Addr = value.to_str().ok_or("Invalid Tailscale address")?.parse()?;
+        if u32::from(ip) >> 22 != u32::from(std::net::Ipv4Addr::new(100, 64, 0, 0)) >> 22 {
+            return Err("Expected a private Tailscale address".into());
+        }
+        props.server_ip = ip.to_string();
+        props.online_mode = false;
+    }""")
+    else:
+        manifest = ROOT / ("variant" if variant != "game" else ".") / "patches/upstream.json"
+        source = prepare(json.loads((ROOT / "upstream.lock.json").read_text()), manifest,
+                         ROOT / ".cache/herspers-upstream")
+        shutil.copytree(source, destination)
+    subprocess.run(["git", "apply", "--whitespace=nowarn",
+                    str(ROOT / "patches/villager-minecart.patch")], cwd=destination, check=True)
+
+
+if __name__ == "__main__":
+    stage(sys.argv[1], Path(sys.argv[2]).resolve())

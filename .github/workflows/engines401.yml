@@ -1,0 +1,44 @@
+name: Herps 4.0.1 Windows engines
+on:
+  push:
+    branches: [release/herps-4.0.1]
+    paths: [.github/workflows/engines401.yml, tools/stage401.py, patches/villager-minecart.patch]
+permissions:
+  contents: read
+jobs:
+  engine:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [preview, game, felled, performance-server]
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      RUSTUP_TOOLCHAIN: 1.95.0
+      RUSTFLAGS: '-C link-arg=/STACK:16777216'
+      CARGO_BUILD_JOBS: '3'
+      CARGO_PROFILE_FAST_INCREMENTAL: 'false'
+      PYTHONUTF8: '1'
+      HORIZON_NO_AUDIO: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: matrix.variant == 'felled' || matrix.variant == 'performance-server'
+        with:
+          path: variant
+          ref: ${{ matrix.variant == 'felled' && '21c14cbf524ebe7f855aa9d0513424237a111d5c' || 'b30f89154e466cab5f21cd3531b87896ca0d5135' }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tools/stage401.py ${{ matrix.variant }} D:/h401
+      - run: rustup toolchain install 1.95.0 --profile minimal
+      - run: cargo build --profile fast --locked --manifest-path D:/h401/Cargo.toml -p horizon-client --features mods --bin horizon-client
+      - run: D:/h401/target/fast/horizon-client.exe --launch-api
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-${{ matrix.variant }}
+          path: D:/h401/target/fast/horizon-client.exe
+          if-no-files-found: error
