@@ -1,8 +1,10 @@
-# Herps Launcher 4.0.2
+# Herps Launcher 4.0.3
 
-[**Download Windows Setup**](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.2/Herps-4.0.2-Windows-x64-Setup.exe) · [Portable ZIP and release notes](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.2)
+[**Download Windows Setup**](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.3/Herps-4.0.3-Windows-x64-Setup.exe) · [Portable ZIP and release notes](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.3)
 
-[Mac Apple Silicon](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.2/Herps-Launcher-4.0.2-macOS-Apple-Silicon.dmg) · [Mac Intel](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.2/Herps-Launcher-4.0.2-macOS-Intel.dmg) · [Mac checksums](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.2/SHA256SUMS.txt)
+[Mac Apple Silicon](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.3/Herps-Launcher-4.0.3-macOS-Apple-Silicon.dmg) · [Mac Intel](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.3/Herps-Launcher-4.0.3-macOS-Intel.dmg) · [Mac checksums](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.3/SHA256SUMS.txt)
+
+4.0.3 updates multiplayer packet processing and terrain loading. [Try the Windows freeze workaround or record a session](docs/HERPS-4.md#live-diagnostics).
 
 ## Start here
 
@@ -14,7 +16,7 @@
 
 Herps 4.0 runs on Windows 10 and 11 x64 and macOS 15 or later and uses your own Minecraft Java Edition 26.3 files. First-time preparation requires JDK 25. The launcher includes the conversion tools. The four optional mod ports are partial.
 
-[4.0 source](https://github.com/Zeigen-ft/Herps-Launcher/tree/v4.0.2/desktop) · [Mac source](https://github.com/Zeigen-ft/Herps-Launcher/tree/v4.0.2/mac401)
+[4.0 source](https://github.com/Zeigen-ft/Herps-Launcher/tree/v4.0.3/desktop) · [Mac source](https://github.com/Zeigen-ft/Herps-Launcher/tree/v4.0.3/mac401)
 
 ## Earlier launcher documentation
 
