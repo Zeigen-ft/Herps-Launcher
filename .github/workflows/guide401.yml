@@ -1,0 +1,45 @@
+name: Herps 4.0.1 schematic client
+on:
+  push:
+    branches: [release/herps-4.0.1]
+    paths: [.github/workflows/guide401.yml, patches/villager-minecart.patch]
+permissions:
+  contents: read
+jobs:
+  guide:
+    runs-on: windows-2022
+    timeout-minutes: 75
+    env:
+      HORIZON_VERSION: '0.7.6'
+      RUSTUP_TOOLCHAIN: '1.95.0'
+      CARGO_BUILD_JOBS: '3'
+      CARGO_PROFILE_FAST_INCREMENTAL: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 422e1b89bee0c9d58a8210693866f99f218aa455
+          path: guide
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: rustup toolchain install 1.95.0 --profile minimal
+      - run: cargo install --locked --git https://github.com/horizon-rust/horizon-mixins --rev 4342a0bfbe71d4d14185528d64e496d6022f16a1 horizon-mixins-cli
+      - run: |
+          $source = python tools/prepare_upstream.py
+          if ($LASTEXITCODE) { exit 1 }
+          python guide/tools/stage_litematica_client.py "$source" D:/mix horizon-mixins
+          if ($LASTEXITCODE) { exit 1 }
+          git -C D:/mix/engine apply --whitespace=nowarn "$PWD/patches/villager-minecart.patch"
+      - run: cargo build --locked --profile fast --manifest-path D:/mix/engine/Cargo.toml -p horizon-client --bin horizon-client --features mods
+        env:
+          RUSTFLAGS: '-C target-feature=+crt-static -C link-arg=/STACK:16777216'
+      - run: D:/mix/engine/target/fast/horizon-client.exe --launch-api
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-litematica
+          path: D:/mix/engine/target/fast/horizon-client.exe
+          if-no-files-found: error
