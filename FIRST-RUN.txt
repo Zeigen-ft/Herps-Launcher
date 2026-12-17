@@ -1,0 +1,29 @@
+Herps Launcher 4.0.0   |   Windows 10 and 11 x64
+
+1. Close older copies of Herps. Open Herps Launcher from Start.
+   Portable users should extract the entire ZIP before opening Herps Launcher.exe.
+2. Already played Herps? Select your existing profile and press Play.
+   Your saves, settings and profiles are shared. Back up worlds before testing mods.
+3. New to Herps? Run Minecraft Java Edition 26.3 once in the official launcher.
+   Open Game setup on Home. It looks for your .minecraft folder and a JDK 25.
+   If needed, choose Get JDK 25 and install the Windows x64 JDK, then reopen
+   Game setup. Choose Download from Mojang or select the official 26.3 server
+   JAR yourself. This file is used to prepare resources. No server starts.
+4. When preparation finishes, choose Play. No Rust or Python setup is needed.
+
+Optional four-mod profile
+On Home choose Set up four mods. Select one folder with your original JARs
+for AdventureZ 1.6.2 (26.3), Stalwart Dungeons 1.2.8 (1.20.1) and L_Ender's
+Cataclysm 3.33 (1.21.1). The independent Vantage HUD is included. Setup checks
+the exact files and builds a local profile named herps4 or herps4_2 etc.
+Keep the converted data private. Press Play and create a NEW world. V toggles
+the HUD. These partial ports have simplified or absent mechanics and creatures.
+Use a different profile for Litematica. Clean startup uses a separate game folder.
+Multiplayer offers regular and performance hosting. Use compatible clients and
+world copies. Dedicated server parity for the four mods has not been verified.
+
+To return to a previous setup, select its profile on Home. Keep earlier game
+folders available while using profiles that refer to them. If a game folder
+has moved, select Settings > Felled preset > Save settings.
+For support, use Settings > Open launcher data. Check setup-4.log for resource
+issues and four-pack.log for mod conversion. Do not share saves or private JARs.

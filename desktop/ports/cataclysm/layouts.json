@@ -1,0 +1,350 @@
+{
+ "Burning_Arena": {
+  "burning_arena1": [
+   0,
+   0,
+   0
+  ],
+  "burning_arena2": [
+   0,
+   0,
+   38
+  ],
+  "burning_arena3": [
+   47,
+   0,
+   0
+  ],
+  "burning_arena4": [
+   47,
+   0,
+   38
+  ],
+  "burning_arena5": [
+   0,
+   48,
+   0
+  ],
+  "burning_arena6": [
+   0,
+   48,
+   38
+  ],
+  "burning_arena7": [
+   47,
+   48,
+   0
+  ],
+  "burning_arena8": [
+   47,
+   48,
+   38
+  ]
+ },
+ "Cursed_Pyramid": {
+  "cursed_pyramid_obelisk1": [
+   20,
+   -4,
+   94
+  ],
+  "cursed_pyramid_obelisk2": [
+   45,
+   -4,
+   94
+  ],
+  "cursed_pyramid_lower1": [
+   0,
+   -39,
+   0
+  ],
+  "cursed_pyramid_lower2": [
+   0,
+   -39,
+   47
+  ],
+  "cursed_pyramid_lower3": [
+   47,
+   -39,
+   0
+  ],
+  "cursed_pyramid_lower4": [
+   47,
+   -39,
+   47
+  ],
+  "cursed_pyramid_upper1": [
+   0,
+   9,
+   0
+  ],
+  "cursed_pyramid_upper2": [
+   0,
+   9,
+   47
+  ],
+  "cursed_pyramid_upper3": [
+   47,
+   9,
+   0
+  ],
+  "cursed_pyramid_upper4": [
+   47,
+   9,
+   47
+  ]
+ },
+ "RuinedCitadel": {
+  "ruined_citadel5": [
+   0,
+   -45,
+   0
+  ],
+  "ruined_citadel14": [
+   0,
+   0,
+   0
+  ],
+  "ruined_citadel6": [
+   0,
+   -45,
+   37
+  ],
+  "ruined_citadel15": [
+   0,
+   0,
+   37
+  ],
+  "ruined_citadel4": [
+   0,
+   -45,
+   -37
+  ],
+  "ruined_citadel13": [
+   0,
+   0,
+   -37
+  ],
+  "ruined_citadel2": [
+   -36,
+   -45,
+   0
+  ],
+  "ruined_citadel11": [
+   -36,
+   0,
+   0
+  ],
+  "ruined_citadel8": [
+   36,
+   -45,
+   0
+  ],
+  "ruined_citadel17": [
+   36,
+   0,
+   0
+  ],
+  "ruined_citadel1": [
+   -36,
+   -45,
+   -37
+  ],
+  "ruined_citadel10": [
+   -36,
+   0,
+   -37
+  ],
+  "ruined_citadel3": [
+   -36,
+   -45,
+   37
+  ],
+  "ruined_citadel12": [
+   -36,
+   0,
+   37
+  ],
+  "ruined_citadel9": [
+   36,
+   -45,
+   37
+  ],
+  "ruined_citadel18": [
+   36,
+   0,
+   37
+  ],
+  "ruined_citadel7": [
+   36,
+   -45,
+   -37
+  ],
+  "ruined_citadel16": [
+   36,
+   0,
+   -37
+  ]
+ },
+ "Sunken_City": {
+  "sunken_city_mid": [
+   0,
+   0,
+   0
+  ],
+  "sunken_city_upper": [
+   0,
+   48,
+   0
+  ],
+  "sunken_city_lower": [
+   0,
+   -38,
+   0
+  ],
+  "sunken_city_mid_east": [
+   47,
+   0,
+   0
+  ],
+  "sunken_city_mid_north": [
+   0,
+   0,
+   -47
+  ],
+  "sunken_city_mid_south": [
+   0,
+   0,
+   47
+  ],
+  "sunken_city_mid_west": [
+   -47,
+   0,
+   0
+  ],
+  "sunken_city_mid_northeast": [
+   47,
+   0,
+   -12
+  ],
+  "sunken_city_mid_northwest": [
+   -47,
+   0,
+   -47
+  ],
+  "sunken_city_mid_southeast": [
+   47,
+   0,
+   47
+  ],
+  "sunken_city_mid_southwest": [
+   -47,
+   0,
+   47
+  ],
+  "sunken_city_lower_east": [
+   47,
+   -38,
+   0
+  ],
+  "sunken_city_lower_north": [
+   0,
+   -38,
+   -47
+  ],
+  "sunken_city_lower_south": [
+   0,
+   -38,
+   47
+  ],
+  "sunken_city_lower_west": [
+   -47,
+   -38,
+   0
+  ],
+  "sunken_city_lower_northeast": [
+   47,
+   -38,
+   -9
+  ],
+  "sunken_city_lower_northwest": [
+   -47,
+   -38,
+   -47
+  ],
+  "sunken_city_lower_southeast": [
+   47,
+   -38,
+   47
+  ],
+  "sunken_city_lower_southwest": [
+   -47,
+   -38,
+   47
+  ],
+  "sunken_city_entrance1": [
+   -105,
+   0,
+   0
+  ],
+  "sunken_city_entrance2": [
+   -94,
+   0,
+   0
+  ],
+  "sunken_city_entrance3": [
+   -105,
+   -38,
+   0
+  ],
+  "sunken_city_entrance4": [
+   -94,
+   -38,
+   0
+  ],
+  "sunken_city_upper_prison": [
+   -94,
+   0,
+   47
+  ],
+  "sunken_city_lower_prison": [
+   -94,
+   -38,
+   47
+  ],
+  "sunken_city_upperside_prison": [
+   -52,
+   0,
+   94
+  ],
+  "sunken_city_lowerside_prison": [
+   -52,
+   -38,
+   94
+  ],
+  "sunken_city_upper_treasureroom": [
+   -94,
+   0,
+   -47
+  ],
+  "sunken_city_lower_treasureroom": [
+   -94,
+   -38,
+   -47
+  ],
+  "sunken_city_temple1": [
+   94,
+   -38,
+   0
+  ],
+  "sunken_city_temple2": [
+   94,
+   0,
+   0
+  ],
+  "sunken_city_mid_north_side": [
+   0,
+   0,
+   -50
+  ]
+ }
+}

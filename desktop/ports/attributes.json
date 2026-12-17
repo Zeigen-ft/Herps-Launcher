@@ -1,0 +1,390 @@
+{
+  "amethyst_crab": {
+    "attack_damage": 13.0,
+    "max_health": 200.0,
+    "movement_speed": 0.28
+  },
+  "amethyst_golem": {
+    "attack_damage": 8.0,
+    "max_health": 40.0,
+    "movement_speed": 0.24
+  },
+  "ancient_remnant": {
+    "attack_damage": 25.0,
+    "max_health": 450.0,
+    "movement_speed": 0.33
+  },
+  "aptrgangr": {
+    "attack_damage": 18.0,
+    "max_health": 160.0,
+    "movement_speed": 0.28
+  },
+  "awful_ghast": {
+    "attack_damage": 25,
+    "max_health": 200,
+    "movement_speed": 0.4
+  },
+  "blackstone_golem": {
+    "attack_damage": 14.0,
+    "max_health": 600.0,
+    "movement_speed": 0.24
+  },
+  "blaze_guardian": {
+    "attack_damage": 9.0,
+    "max_health": 40.0,
+    "movement_speed": 0.24
+  },
+  "brown_fungus": {
+    "attack_damage": 1,
+    "max_health": 10.0,
+    "movement_speed": 0.2
+  },
+  "cindaria": {
+    "attack_damage": 7.0,
+    "max_health": 60.0,
+    "movement_speed": 0.28
+  },
+  "clawdian": {
+    "attack_damage": 16.0,
+    "max_health": 225.0,
+    "movement_speed": 0.28
+  },
+  "coral_golem": {
+    "attack_damage": 11.0,
+    "max_health": 110.0,
+    "movement_speed": 0.28
+  },
+  "coralssus": {
+    "attack_damage": 10.0,
+    "max_health": 160.0,
+    "movement_speed": 0.28
+  },
+  "crystal_beetle": {
+    "attack_damage": 4.0,
+    "max_health": 10.0,
+    "movement_speed": 0.18
+  },
+  "deepling": {
+    "attack_damage": 4.0,
+    "max_health": 26.0,
+    "movement_speed": 0.27
+  },
+  "deepling_angler": {
+    "attack_damage": 4.0,
+    "max_health": 30.0,
+    "movement_speed": 0.27
+  },
+  "deepling_brute": {
+    "attack_damage": 5.0,
+    "max_health": 60.0,
+    "movement_speed": 0.29
+  },
+  "deepling_priest": {
+    "attack_damage": 4.0,
+    "max_health": 45.0,
+    "movement_speed": 0.27
+  },
+  "deepling_warlock": {
+    "attack_damage": 4.0,
+    "max_health": 45.0,
+    "movement_speed": 0.27
+  },
+  "deer": {
+    "max_health": 10.0,
+    "movement_speed": 0.215
+  },
+  "desert_rhino": {
+    "attack_damage": 9.0,
+    "max_health": 60.0,
+    "movement_speed": 0.26
+  },
+  "dragon": {
+    "attack_damage": 9.0,
+    "max_health": 60.0,
+    "movement_speed": 0.28
+  },
+  "draugr": {
+    "attack_damage": 4.0,
+    "max_health": 28.0,
+    "movement_speed": 0.25
+  },
+  "drowned_host": {
+    "attack_damage": 3.0,
+    "max_health": 20.0,
+    "movement_speed": 0.23
+  },
+  "dubious_pumpkin": {
+    "attack_damage": 1,
+    "max_health": 10.0,
+    "movement_speed": 0.25
+  },
+  "elite_draugr": {
+    "attack_damage": 5.0,
+    "max_health": 32.0,
+    "movement_speed": 0.27
+  },
+  "ender_golem": {
+    "attack_damage": 10.0,
+    "max_health": 150.0,
+    "movement_speed": 0.28
+  },
+  "ender_guardian": {
+    "attack_damage": 16.0,
+    "max_health": 333.0,
+    "movement_speed": 0.27
+  },
+  "ender_whale": {
+    "attack_damage": 7.0,
+    "max_health": 60.0,
+    "movement_speed": 0.022
+  },
+  "endermaptera": {
+    "attack_damage": 4.0,
+    "max_health": 16.0,
+    "movement_speed": 0.27
+  },
+  "enderwarthog": {
+    "attack_damage": 9.0,
+    "max_health": 60.0,
+    "movement_speed": 0.26
+  },
+  "giddy_blaze": {
+    "attack_damage": 8,
+    "max_health": 15,
+    "movement_speed": 0.4
+  },
+  "hippocamtus": {
+    "attack_damage": 10.0,
+    "max_health": 85.0,
+    "movement_speed": 0.28
+  },
+  "ignis": {
+    "attack_damage": 14.0,
+    "max_health": 450.0,
+    "movement_speed": 0.33
+  },
+  "ignited_berserker": {
+    "attack_damage": 7.5,
+    "max_health": 65.0,
+    "movement_speed": 0.32
+  },
+  "ignited_revenant": {
+    "attack_damage": 6.0,
+    "max_health": 80.0,
+    "movement_speed": 0.28
+  },
+  "ignited_sword": {
+    "attack_damage": 4.0,
+    "max_health": 28.0,
+    "movement_speed": 0.25
+  },
+  "iguana": {
+    "max_health": 10.0,
+    "movement_speed": 0.22
+  },
+  "incomplete_wither": {
+    "attack_damage": 10,
+    "max_health": 30,
+    "movement_speed": 0.3
+  },
+  "kobolediator": {
+    "attack_damage": 14.0,
+    "max_health": 180.0,
+    "movement_speed": 0.28
+  },
+  "koboleton": {
+    "attack_damage": 3.0,
+    "max_health": 25.0,
+    "movement_speed": 0.4
+  },
+  "lionfish": {
+    "attack_damage": 2.0,
+    "max_health": 12.0,
+    "movement_speed": 0.3
+  },
+  "maledictus": {
+    "attack_damage": 13.0,
+    "max_health": 420.0,
+    "movement_speed": 0.33
+  },
+  "mammoth": {
+    "attack_damage": 7.0,
+    "max_health": 40.0,
+    "movement_speed": 0.25
+  },
+  "mini_blackstone_golem": {
+    "attack_damage": 6.0,
+    "max_health": 50.0,
+    "movement_speed": 0.27
+  },
+  "modern_remnant": {
+    "attack_damage": 6.0,
+    "max_health": 150.0,
+    "movement_speed": 0.4
+  },
+  "necromancer": {
+    "attack_damage": 5.0,
+    "max_health": 45.0,
+    "movement_speed": 0.34
+  },
+  "nether_keeper": {
+    "attack_damage": 30,
+    "max_health": 150,
+    "movement_speed": 0.4
+  },
+  "netherite_ministrosity": {
+    "max_health": 120.0,
+    "movement_speed": 0.4
+  },
+  "netherite_monstrosity": {
+    "attack_damage": 25.0,
+    "max_health": 600.0,
+    "movement_speed": 0.25
+  },
+  "nightmare": {
+    "attack_damage": 7.0,
+    "max_health": 40.0,
+    "movement_speed": 0.215
+  },
+  "orc": {
+    "attack_damage": 7.0,
+    "max_health": 20.0,
+    "movement_speed": 0.225
+  },
+  "piglin_beast": {
+    "attack_damage": 9.0,
+    "max_health": 80.0,
+    "movement_speed": 0.225
+  },
+  "propulk": {
+    "attack_damage": 3,
+    "max_health": 8,
+    "movement_speed": 0.3
+  },
+  "red_fungus": {
+    "attack_damage": 1,
+    "max_health": 10.0,
+    "movement_speed": 0.2
+  },
+  "reinforced_blaze": {
+    "attack_damage": 10,
+    "max_health": 20,
+    "movement_speed": 0.25
+  },
+  "royal_draugr": {
+    "attack_damage": 5.0,
+    "max_health": 30.0,
+    "movement_speed": 0.27
+  },
+  "scylla": {
+    "attack_damage": 18.0,
+    "max_health": 390.0,
+    "movement_speed": 0.31
+  },
+  "shaman": {
+    "attack_damage": 6.0,
+    "max_health": 40.0,
+    "movement_speed": 0.3
+  },
+  "shelterer": {
+    "attack_damage": 3,
+    "max_health": 500,
+    "movement_speed": 0.3
+  },
+  "shelterer_without_armor": {
+    "attack_damage": 40,
+    "max_health": 80,
+    "movement_speed": 0.3
+  },
+  "shulker_cannon": {
+    "attack_damage": 3,
+    "max_health": 10,
+    "movement_speed": 0.1
+  },
+  "skeleton_vanguard": {
+    "attack_damage": 7.0,
+    "max_health": 24.0,
+    "movement_speed": 0.225
+  },
+  "skunk": {
+    "max_health": 8.0,
+    "movement_speed": 0.21
+  },
+  "soul_reaper": {
+    "max_health": 120.0,
+    "movement_speed": 0.25
+  },
+  "summoner": {
+    "attack_damage": 6.0,
+    "max_health": 55.0,
+    "movement_speed": 0.3
+  },
+  "symbiocto": {
+    "attack_damage": 3.0,
+    "max_health": 16.0,
+    "movement_speed": 0.3
+  },
+  "terracotta_golem": {
+    "attack_damage": 8.0,
+    "max_health": 60.0,
+    "movement_speed": 0.24
+  },
+  "the_baby_leviathan": {
+    "attack_damage": 4.0,
+    "max_health": 120.0,
+    "movement_speed": 0.2
+  },
+  "the_eye": {
+    "max_health": 800.0,
+    "movement_speed": 0.35
+  },
+  "the_harbinger": {
+    "attack_damage": 9.0,
+    "max_health": 390.0,
+    "movement_speed": 0.6
+  },
+  "the_leviathan": {
+    "attack_damage": 15.0,
+    "max_health": 400.0,
+    "movement_speed": 0.15
+  },
+  "the_prowler": {
+    "attack_damage": 14.0,
+    "max_health": 160.0,
+    "movement_speed": 0.28
+  },
+  "the_watcher": {
+    "attack_damage": 5.0,
+    "max_health": 25.0,
+    "movement_speed": 0.28
+  },
+  "urchinkin": {
+    "attack_damage": 3.0,
+    "max_health": 12.0,
+    "movement_speed": 0.37
+  },
+  "void_fragment": {
+    "max_health": 10.0,
+    "movement_speed": 0
+  },
+  "void_shade": {
+    "attack_damage": 7.0,
+    "max_health": 20.0,
+    "movement_speed": 0.15
+  },
+  "void_shadow": {
+    "attack_damage": 10.0,
+    "max_health": 1000.0,
+    "movement_speed": 0.1
+  },
+  "wadjet": {
+    "attack_damage": 11.0,
+    "max_health": 150.0,
+    "movement_speed": 0.28
+  },
+  "wither_puppet": {
+    "attack_damage": 5.0,
+    "max_health": 14.0,
+    "movement_speed": 0.25
+  }
+}

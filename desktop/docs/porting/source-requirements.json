@@ -1,0 +1,58 @@
+[
+  {
+    "id": "adventurez",
+    "loader": "fabric",
+    "parity": "partial",
+    "required": {
+      "cloth-config2": ">=26.3.159",
+      "fabric-api": ">=0.166.2+26.3",
+      "fabricloader": ">=0.20.1",
+      "java": ">=25",
+      "minecraft": ">=26.3"
+    },
+    "sha256": "f88e8f763b989a5bda9e37d247a3f308b63f9b670ed03c22a15aeee4c03cfd03",
+    "target": "adventurez",
+    "version": "1.6.2+26.3"
+  },
+  {
+    "id": "stalwart_dungeons",
+    "loader": "forge",
+    "parity": "partial",
+    "required": {
+      "javafml": "[47,)",
+      "minecraft": "[1.20.1]"
+    },
+    "sha256": "c0b967220e751629da248151a30d8d21f9cf3afc6c92da0aa8bd838a05f8fd7a",
+    "target": "stalwart_dungeons",
+    "version": "1.2.8"
+  },
+  {
+    "id": "vantage",
+    "loader": "fabric",
+    "parity": "partial",
+    "required": {
+      "fabric-api": "*",
+      "fabricloader": ">=0.19.5",
+      "java": ">=25",
+      "minecraft": "26.3"
+    },
+    "sha256": "b81520b94f39d506ad30533168d588cb1ec835b2d701882057f9c733c34d9988",
+    "target": "vantage_hud",
+    "version": "0.2.0+mc26.3"
+  },
+  {
+    "id": "cataclysm",
+    "loader": "neoforge",
+    "parity": "partial",
+    "required": {
+      "curios": "[9.2.2+1.21.1,)",
+      "javafml": "[4,)",
+      "lionfishapi": "3.1",
+      "minecraft": "1.21.1",
+      "neoforge": "[21.1.0,)"
+    },
+    "sha256": "371956d0c2e3b56729ee93b955e936875d210e372fe734cdb74326d89ef79875",
+    "target": "cataclysm",
+    "version": "3.33"
+  }
+]

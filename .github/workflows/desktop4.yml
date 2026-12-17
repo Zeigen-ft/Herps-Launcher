@@ -1,0 +1,86 @@
+name: Herps 4 Windows installer and portable release
+on:
+  push:
+    branches: [release/herps-4.0.0]
+    paths: [.github/workflows/desktop4.yml, 'desktop/**', assemble4.py, smoke4.py, herps4.iss]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Retrieve pinned converter build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -eu
+          gh run watch 49967390039 --interval 25 --exit-status
+          gh run download 49967390039 -n converters4 -D inputs
+          gh release download v3.0.0 -p 'Herps-Launcher-3.0.0-Windows-x64-Portable.zip' -D inputs
+          gh release download v3.1.0-r21 -p 'Herps-Launcher-3.1.0-R21-Windows-x64.zip' -p 'Herps-Engine-3.1.0-R21-Armor-Windows-x64.zip' -D inputs
+      - run: python assemble4.py
+      - name: Compile the Windows desktop entry point
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cd desktop
+          rc /fo icon.res icon.rc
+          cl /nologo /O2 /MT start.c icon.res user32.lib /link /subsystem:windows /out:"..\bundle\Herps 4\Herps Launcher.exe"
+      - name: Verify bundled engines and launcher
+        run: |
+          & ".\bundle\Herps 4\runtime\python.exe" -I -B smoke4.py "bundle\Herps 4"
+      - name: Produce installer and portable archive
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc /Qp herps4.iss
+          if ($LASTEXITCODE) {exit 1}
+          cd bundle
+          7z a -tzip -mx=5 "..\dist\Herps-4.0.0-Windows-x64-Portable.zip" "Herps 4" -bso0
+      - name: Verify a fresh per-user installation and portable ZIP
+        run: |
+          $setup = Start-Process ".\dist\Herps-4.0.0-Windows-x64-Setup.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="D:\Herps test"' -Wait -PassThru
+          if ($setup.ExitCode) {exit 1}
+          & "D:\Herps test\runtime\python.exe" -I -B smoke4.py "D:\Herps test"
+          if ($LASTEXITCODE) {exit 1}
+          7z t ".\dist\Herps-4.0.0-Windows-x64-Portable.zip" -bso0
+      - shell: bash
+        run: |
+          cd dist
+          sha256sum *.exe *.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Herps4
+          path: dist/*
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Herps4
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+          gh release create v4.0.0 --target "$GITHUB_SHA" --title 'Herps Launcher 4.0.0 — Dual Host and guided setup' --notes-file ../NOTES4.md --latest *.exe *.zip SHA256SUMS.txt
