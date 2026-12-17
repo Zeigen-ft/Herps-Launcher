@@ -1,0 +1,10 @@
+--- a/crates/horizon-client/src/main.rs
++++ b/crates/horizon-client/src/main.rs
+@@ -1,5 +1,7 @@
+ //! Horizon: native Rust client for Minecraft Java Edition 26.3 gameplay.
+ #![forbid(unsafe_code)]
++#[cfg(all(feature = "herps-performance-server", feature = "mods"))]
++compile_error!("the performance server excludes the code mod runtime");
+ mod game;
+ 
+ use horizon_client::{crash, logging};

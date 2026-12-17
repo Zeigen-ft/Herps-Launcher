@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 from tools.package_herps import notarize_dmg, copy_documentation
 from tools.release_evidence import candidate, collect_dependencies
-from tools.verify_herps_windows import verify, verify_early_rejection
+from tools.verify_herps_windows import checked_uninstaller, verify, verify_early_rejection
 from tools.windows_installer import payload_limits
 
 
@@ -53,6 +53,21 @@ class ReleaseEvidenceTests(unittest.TestCase):
             verify_early_rejection(log)
             log.write_text(message + '\nInstalling the file.\nRolling back changes.')
             with self.assertRaisesRegex(ValueError, 'before file copying'): verify_early_rejection(log)
+
+    def test_reinstall_uses_only_the_registered_disposable_uninstaller(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            installed = root / 'Installed Apps With Spaces'
+            installed.mkdir()
+            current = installed / 'unins001.exe'
+            stale = installed / 'unins000.exe'
+            outside = root / 'unins001.exe'
+            for item in (current, stale, outside):
+                item.touch()
+            self.assertEqual(checked_uninstaller(f'"{current}"', installed), current)
+            for unsafe in (str(outside), str(installed / 'unins002.exe'), str(current) + ' /SILENT'):
+                with self.assertRaises(ValueError):
+                    checked_uninstaller(unsafe, installed)
 
     def test_installer_harness_refuses_personal_machine_execution(self):
         with tempfile.TemporaryDirectory() as root:

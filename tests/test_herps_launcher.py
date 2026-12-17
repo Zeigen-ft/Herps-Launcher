@@ -52,6 +52,55 @@ class LauncherTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             target("Windows", "arm64")
 
+    def test_performance_host_reopens_the_saved_world_on_tailscale(self):
+        checkout = self.root / "source checkout"
+        entry = checkout / "scripts/perf-server/profile.py"
+        entry.parent.mkdir(parents=True)
+        entry.touch()
+        binary = checkout / ".cache/perf-target/release/horizon-client.exe"
+        binary.parent.mkdir(parents=True)
+        binary.write_bytes(b"owned test binary fixture")
+        world = self.root / "server copy" / "old-world"
+        world.mkdir(parents=True)
+        (world / "level.dat").touch()
+        properties = world.parent / "server.properties"
+        properties.write_text("online-mode=false\n", encoding="ascii")
+        (self.launcher.support / "resources/26.3").mkdir(parents=True)
+
+        with (
+            patch("herps_launcher.core.platform.system", return_value="Windows"),
+            patch("herps_launcher.core.tailscale", return_value={"connected": False, "ips": None}) as tailscale,
+            patch("herps_launcher.core.socket.socket") as socket,
+            patch("herps_launcher.core.subprocess.Popen") as popen,
+        ):
+            self.launcher.set_performance_server(checkout, world, 25565)
+            launcher = Launcher(self.launcher.support)
+            with self.assertRaisesRegex(ValueError, "Build the Herps performance server"):
+                launcher.launch_performance_server()
+            binary.write_bytes(b"owned fixture\0HERPS_PERF_BIND\0")
+            with self.assertRaisesRegex(ValueError, "Connect Tailscale"):
+                launcher.launch_performance_server()
+            popen.assert_not_called()
+
+            tailscale.return_value = {"connected": True, "ips": ["fd7a:115c:a1e0::1", "100.80.12.34"]}
+            bind = socket.return_value.__enter__.return_value.bind
+            bind.side_effect = OSError("in use")
+            with self.assertRaisesRegex(ValueError, "choose a free port"):
+                launcher.launch_performance_server()
+            popen.assert_not_called()
+            bind.side_effect = None
+            self.assertEqual(launcher.launch_performance_server(), "100.80.12.34:25565")
+            args = popen.call_args.args[0]
+            self.assertEqual(args[0], str(binary.resolve()))
+            self.assertEqual(args[args.index("--world") + 1], world.name)
+            self.assertEqual(args[args.index("--port") + 1], "25565")
+            self.assertEqual(popen.call_args.kwargs["cwd"], world.parent.resolve())
+            self.assertEqual(popen.call_args.kwargs["env"]["HERPS_PERF_BIND"], "100.80.12.34")
+            popen.return_value.poll.return_value = None
+            with self.assertRaisesRegex(ValueError, "already running"):
+                launcher.launch_performance_server()
+        self.assertEqual(properties.read_text(encoding="ascii"), "online-mode=false\n")
+
     def test_mod_import_is_disabled_until_reviewed_and_preserves_unknown_keys(self):
         self.launcher.game.mkdir(parents=True)
         settings = self.launcher.game / "horizon-mods.txt"

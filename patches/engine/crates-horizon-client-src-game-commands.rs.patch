@@ -1,0 +1,101 @@
+--- a/crates/horizon-client/src/game/commands.rs
++++ b/crates/horizon-client/src/game/commands.rs
+@@ -634,6 +634,9 @@
+                 candidates.append(&mut source_candidates);
+             }
+             if s.kind != 's' {
++                #[cfg(feature = "herps-performance-server")]
++                candidates.extend(self.perf_selector_entities(s));
++                #[cfg(not(feature = "herps-performance-server"))]
+                 candidates.extend(self.level_candidates());
+             }
+             out.extend(self.select_in_level(candidates, s, origin));
+@@ -727,6 +730,16 @@
+                     return None;
+                 }
+                 // x_rotation is the pitch, y_rotation the yaw (getXRot, getYRot).
++                #[cfg(feature = "herps-performance-server")]
++                let [yaw, pitch] = if super::perf_server::options().lazy_rotations
++                    && s.x_rotation.is_none()
++                    && s.y_rotation.is_none()
++                {
++                    [0.0, 0.0]
++                } else {
++                    self.target_rotation(t)
++                };
++                #[cfg(not(feature = "herps-performance-server"))]
+                 let [yaw, pitch] = self.target_rotation(t);
+                 if let Some(range) = s.x_rotation
+                     && !rotation_in(range, pitch)
+@@ -754,6 +767,27 @@
+             })
+             .collect()
+     }
++    #[cfg(feature = "herps-performance-server")]
++    fn perf_selector_entities(&self, s: &Selector) -> Vec<Target> {
++        use super::perf_server;
++        if perf_server::options().typed_selectors
++            && let Some(id) = narrow_selector_type(s)
++        {
++            let mobs = self
++                .mobs
++                .iter()
++                .filter(|m| m.death_time == 0 && perf_server::kind_matches(&m.kind.id, id))
++                .map(|m| Target::Mob(m.id));
++            let others = self
++                .others
++                .iter()
++                .filter(|o| o.kind == id)
++                .map(|o| Target::Other(o.id));
++            return mobs.chain(others).collect();
++        }
++        self.level_candidates()
++    }
++
+     /// The entities of the level in place a selector can find.
+     fn level_candidates(&self) -> Vec<Target> {
+         use horizon_client::projectiles::ProjectileKind as K;
+@@ -3545,3 +3579,43 @@
+         assert_eq!(non_player_entity_id(Target::Mob(u32::MAX - 4096)), None);
+     }
+ }
++
++// These filters may assign UUIDs, sync levels, or consume RNG even for
++// entities later rejected by type. Preserve the original traversal for them.
++#[cfg(feature = "herps-performance-server")]
++fn narrow_selector_type(s: &Selector) -> Option<&str> {
++    let stateful = !s.scores.is_empty()
++        || !s.teams.is_empty()
++        || !s.nbt.is_empty()
++        || !s.predicates.is_empty();
++    super::perf_server::narrow_type(&s.types, stateful)
++}
++
++#[cfg(all(test, feature = "herps-performance-server"))]
++mod perf_selector_tests {
++    use super::narrow_selector_type;
++    use horizon_client::command::{Reader, Registries, selector};
++
++    #[test]
++    fn dispatch_respects_real_selector_parsing() {
++        for (input, expected) in [
++            ("@a", Some("minecraft:player")),
++            ("@p[distance=..10]", Some("minecraft:player")),
++            ("@r", Some("minecraft:player")),
++            ("@a[type=zombie]", None),
++            ("@e[type=marker,tag=bench]", Some("minecraft:marker")),
++            ("@e[type=!marker]", None),
++            ("@e[type=#test:targets]", None),
++            ("@a[scores={test=1}]", None),
++            ("@a[team=blue]", None),
++            ("@a[nbt={}]", None),
++            ("@a[predicate=test:random]", None),
++            ("@s", None),
++            ("@n", None),
++            ("@e", None),
++        ] {
++            let parsed = selector::parse(&mut Reader::new(input), &Registries::default(), true).unwrap();
++            assert_eq!(narrow_selector_type(&parsed), expected, "{input}");
++        }
++    }
++}

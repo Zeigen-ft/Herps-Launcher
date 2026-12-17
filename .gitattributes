@@ -1,2 +1,7 @@
 # Engine patches apply byte-for-byte to the verified upstream archive.
 patches/** text eol=lf
+
+# The performance launcher verifies the upstream lock bytes on every platform.
+/Cargo.lock text eol=lf
+/rust-toolchain.toml text eol=lf
+/scripts/perf-server/*.sh text eol=lf

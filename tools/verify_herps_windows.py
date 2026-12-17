@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import subprocess
 import tempfile
 
@@ -22,6 +23,23 @@ def verify_early_rejection(log):
     if ('This installation folder is too long for the bundled files.' not in text
             or 'Installing the file.' in text):
         raise ValueError('Installer did not prove early path rejection before file copying')
+
+
+def checked_uninstaller(value, installed):
+    # Inno may allocate a new numbered executable on a rapid reinstall.
+    path = Path(value.removeprefix('"').removesuffix('"'))
+    if (not path.is_absolute() or path.resolve().parent != installed.resolve()
+            or not re.fullmatch(r'unins[0-9]{3}\.exe', path.name, re.IGNORECASE) or not path.is_file()):
+        raise ValueError('Registered uninstaller is outside the disposable installation or missing')
+    return path
+
+
+def registered_uninstaller(installed):
+    import winreg
+    key_name = r'Software\Microsoft\Windows\CurrentVersion\Uninstall\io.herspers.herps-launcher_is1'
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_name, 0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as key:
+        value, _kind = winreg.QueryValueEx(key, 'UninstallString')
+    return checked_uninstaller(value, installed)
 
 
 def verify(setup, output):
@@ -120,7 +138,7 @@ def verify(setup, output):
             # Same-version replacement, then uninstall and reinstall, all against existing data.
             install('replacement')
             if snapshot(support) != before: raise ValueError('Replacement changed user data')
-            command([installed / 'unins000.exe', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', f'/LOG={output / "uninstall.log"}'])
+            command([registered_uninstaller(installed), '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', f'/LOG={output / "uninstall.log"}'])
             if launcher.exists() or any(p.exists() for p in shortcuts):
                 raise ValueError('Uninstaller left launcher or shortcuts behind')
             if snapshot(support) != before: raise ValueError('Uninstall changed user data')
@@ -128,7 +146,9 @@ def verify(setup, output):
             command([launcher, '--smoke-test', '--require-installation', '--require-port-pack',
                      '--smoke-report', output / 'reinstalled-smoke.json'], env)
             if snapshot(support) != before: raise ValueError('Reinstall changed user data')
-            command([installed / 'unins000.exe', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', f'/LOG={output / "uninstall.log"}'])
+            command([registered_uninstaller(installed), '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', f'/LOG={output / "uninstall-final.log"}'])
+            if launcher.exists() or any(p.exists() for p in shortcuts):
+                raise ValueError('Final uninstaller left launcher or shortcuts behind')
             if snapshot(support) != before: raise ValueError('Final uninstall changed user data')
             report['preserved_files'] = before
             report['existing_data_before_install'] = original
