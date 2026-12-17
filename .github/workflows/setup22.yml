@@ -1,0 +1,47 @@
+name: Round 22 private pack setup
+on:
+  push:
+    branches: [build/r22-setup]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - shell: bash
+        run: |
+          set -eu
+          cd setup22
+          echo "5b6bc29be039306a313e7a3aedb7c45bd715ec390c6772e807175295c5df7f85  vantage_hud.hmod" | sha256sum -c -
+          python -B -c "import setup22, zipfile; assert zipfile.ZipFile('vantage_hud.hmod').testzip() is None"
+          python -m zipfile -c ../Herps-3.1-R22-Setup.zip README.txt Setup-22.cmd setup22.py vantage_hud.hmod source
+          cd ..
+          python -m zipfile -t Herps-3.1-R22-Setup.zip
+          sha256sum Herps-3.1-R22-Setup.zip > setup22.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: setup22
+          path: |
+            Herps-3.1-R22-Setup.zip
+            setup22.sha256
+  attach:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: setup22
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c setup22.sha256
+          test "$(gh release view v3.1.0-r21 -R "$GITHUB_REPOSITORY" --json isPrerelease -q .isPrerelease)" = true
+          gh release upload v3.1.0-r21 -R "$GITHUB_REPOSITORY" Herps-3.1-R22-Setup.zip setup22.sha256

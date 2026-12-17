@@ -1,0 +1,9 @@
+id = "vantage_hud"
+name = "Vantage HUD • partial port"
+version = "0.2.0"
+description = "Death coordinates, hunger and saturation preview and held slot. Press V to toggle. Adjust under Options > Mods. Use /vlast to recall this session's last death."
+authors = ["Herps contributors"]
+api = "0.1"
+side = "client"
+capabilities = ["game-read", "hud", "chat", "input", "ui", "storage"]
+experimental = ["input", "ui"]

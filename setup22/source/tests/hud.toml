@@ -1,0 +1,29 @@
+[player]
+health = 20.0
+food = 11
+x = -5.3
+y = 74.0
+z = 7.8
+dimension = "minecraft:overworld"
+
+[[step]]
+ticks = 1
+expect.panel = ["Food 11/20"]
+
+[[step]]
+player = { health = 0.0 }
+ticks = 1
+expect.chat = ["You died at -6, 74, 7 (minecraft:overworld)"]
+
+[[step]]
+ticks = 3
+expect.chat = []
+
+[[step]]
+player = { health = 20.0 }
+ticks = 1
+expect.panel = ["Food 11/20"]
+
+[[step]]
+command = "vlast"
+expect.feedback = "You died at -6, 74, 7 (minecraft:overworld)"
