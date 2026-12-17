@@ -1,8 +1,8 @@
 # Herps Launcher 4.0.3
 
-[**Download Windows Setup**](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.3/Herps-4.0.3-Windows-x64-Setup.exe) · [Portable ZIP and release notes](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.3)
+[**Download Windows Setup**](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.3/Herps-4.0.3-Windows-x64-Setup.exe) · [Windows portable ZIP](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.3/Herps-4.0.3-Windows-x64-Portable.zip) · [Release notes](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.3)
 
-[Mac Apple Silicon](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.3/Herps-Launcher-4.0.3-macOS-Apple-Silicon.dmg) · [Mac Intel](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.3/Herps-Launcher-4.0.3-macOS-Intel.dmg) · [Mac checksums](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.3/SHA256SUMS.txt)
+[Mac Apple Silicon](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.3/Herps-Launcher-4.0.3-macOS-Apple-Silicon.dmg) · [Mac Intel](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.3/Herps-Launcher-4.0.3-macOS-Intel.dmg) · [SHA-256 checksums](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.3/SHA256SUMS.txt)
 
 4.0.3 updates multiplayer packet processing and terrain loading. [Try the Windows freeze workaround or record a session](docs/HERPS-4.md#live-diagnostics).
 
