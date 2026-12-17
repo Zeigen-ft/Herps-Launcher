@@ -1,0 +1,57 @@
+name: Herps 4.0.1 Mac engines
+on:
+  push:
+    branches: [release/herps-4.0.1-macos]
+    paths: [.github/workflows/mac401-engine.yml, tools/stage401.py, patches/villager-minecart.patch]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+        variant: [mac, preview]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 100
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+      HORIZON_VERSION: '0.7.6'
+      RUSTUP_TOOLCHAIN: '1.95.0'
+      CARGO_BUILD_JOBS: '3'
+      CARGO_PROFILE_FAST_INCREMENTAL: 'false'
+      HORIZON_NO_AUDIO: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: rustup toolchain install 1.95.0 --profile minimal
+      - run: python tools/stage401.py ${{ matrix.variant }} "$RUNNER_TEMP/engine"
+      - name: Build native binaries
+        run: |
+          mkdir binaries
+          cd "$RUNNER_TEMP/engine"
+          cargo build --locked --profile fast -p horizon-client --bin horizon-client --features horizon-client/mods
+          cp target/fast/horizon-client "$GITHUB_WORKSPACE/binaries/"
+          if [[ "${{ matrix.variant }}" == preview ]]; then
+            cargo build --locked --profile fast -p cargo-horizon-mod -p horizon-port-pack
+            cp target/fast/{cargo-horizon-mod,horizon-port-pack} "$GITHUB_WORKSPACE/binaries/"
+          fi
+      - run: |
+          for binary in binaries/*; do
+            lipo "$binary" -verify_arch "$(uname -m)"
+            codesign --force --sign - "$binary"
+          done
+          binaries/horizon-client --launch-api
+          if [[ -f binaries/cargo-horizon-mod ]]; then
+            binaries/cargo-horizon-mod check desktop/vantage_hud.hmod
+          fi
+          tar -czf ${{ matrix.variant }}.tgz -C binaries .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.runner }}-${{ matrix.variant }}
+          path: '*.tgz'
+          if-no-files-found: error

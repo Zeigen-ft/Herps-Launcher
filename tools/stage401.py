@@ -1,4 +1,4 @@
-"""Build the four Windows engine variants from their original patch sets."""
+"""Build the desktop engine variants from their original patch sets."""
 from pathlib import Path
 import json
 import shutil
@@ -13,6 +13,12 @@ def stage(variant, destination):
     if variant == "preview":
         subprocess.run([sys.executable, "tools/stage_model_preview.py", "--native-content",
                         str(destination)], check=True)
+    else:
+        manifest = ROOT / ("variant" if variant not in ("game", "mac") else ".") / "patches/upstream.json"
+        source = prepare(json.loads((ROOT / "upstream.lock.json").read_text()), manifest,
+                         ROOT / ".cache/herspers-upstream")
+        shutil.copytree(source, destination)
+    if variant in ("preview", "mac"):
         # Enforce the private address even when server.properties has a stale IP.
         source = destination / "crates/horizon-client/src/game/dedicated.rs"
         replace_once(source, "    props.store(&settings)?;", """    props.store(&settings)?;
@@ -25,11 +31,6 @@ def stage(variant, destination):
         props.server_ip = ip.to_string();
         props.online_mode = false;
     }""")
-    else:
-        manifest = ROOT / ("variant" if variant != "game" else ".") / "patches/upstream.json"
-        source = prepare(json.loads((ROOT / "upstream.lock.json").read_text()), manifest,
-                         ROOT / ".cache/herspers-upstream")
-        shutil.copytree(source, destination)
     subprocess.run(["git", "apply", "--whitespace=nowarn",
                     str(ROOT / "patches/villager-minecart.patch")], cwd=destination, check=True)
 
