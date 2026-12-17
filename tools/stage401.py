@@ -20,6 +20,8 @@ def stage(variant, destination):
         shutil.copytree(source, destination)
     if variant == "preview":
         # The baseline probe predates the modded PlayerView health field.
+        shutil.copyfile(ROOT / "repair403/generated/mods-reference.md",
+                        destination / "docs/api/mods-reference.md")
         probe = destination / "crates/horizon-client/examples/probe/mob_ai_probe.rs"
         replace_once(probe, "            PlayerView {", "            PlayerView {\n                herps_max_health: 20.,")
     if variant in ("preview", "mac"):
