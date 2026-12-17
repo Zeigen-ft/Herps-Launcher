@@ -81,16 +81,7 @@ def prepare(app, world, directory):
                     _check_path(source)
                     if source.is_file():
                         shutil.copyfile(source, stage / name)
-            mods = stage / "horizon-mods"
-            mods.mkdir()
-            for path in port_lock.enabled_paths(app.game):
-                mod_id = core.inspect_mod(path).id
-                if mod_id in preview_runtime.PACKS:
-                    shutil.copyfile(path, mods / (mod_id + ".hmod"))
-            core.update_pairs(stage / "horizon-mods.txt",
-                              {"mod." + key: "true" for key in preview_runtime.PACKS})
-            core.json_write(stage / port_lock.LOCK_NAME, lock)
-            port_lock.verify_directory(lock, stage, "server")
+            stage_packages(app, stage, lock)
             stage.rename(directory)
     for path in (directory / world.name, directory / world.name / "level.dat",
                  directory / "server.properties", directory / "horizon-mods",
@@ -110,3 +101,16 @@ def prepare(app, world, directory):
     if not declarations or declarations[-1] != "eula=true":
         raise ValueError(f"Review https://aka.ms/MinecraftEULA. If you agree, set eula=true in {eula} and host again.")
     return directory / world.name
+
+
+def stage_packages(app, stage, lock):
+    mods = stage / "horizon-mods"
+    mods.mkdir()
+    for path in port_lock.enabled_paths(app.game):
+        mod_id = core.inspect_mod(path).id
+        if mod_id in preview_runtime.PACKS:
+            shutil.copyfile(path, mods / (mod_id + ".hmod"))
+    core.update_pairs(stage / "horizon-mods.txt",
+                      {"mod." + key: "true" for key in preview_runtime.PACKS})
+    core.json_write(stage / port_lock.LOCK_NAME, lock)
+    port_lock.verify_directory(lock, stage, "server")

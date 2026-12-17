@@ -716,7 +716,7 @@ class Window(QMainWindow):
         box = self.page("Multiplayer", "Connect both PCs to Tailscale. Type stop in the host console to save and shut down.")
         self.button(box, "Host regular server", self.host)
         if platform.system() in ("Windows", "Darwin"):
-            self.button(box, "Host performance server", self.host_performance_server)
+            self.button(box, "Host performance server · Choose world…", self.host_performance_server)
             self.performance_info = QLabel()
             self.performance_info.setWordWrap(True)
             self.performance_info.setTextFormat(Qt.TextFormat.PlainText)
@@ -756,6 +756,16 @@ class Window(QMainWindow):
                 label.setSizePolicy(policy)
 
     def update_performance_info(self):
+        from .world_picker import recent, target
+        history = recent(self.launcher)
+        if history:
+            try:
+                _, dest, _ = target(self.launcher, Path(history[0]))
+                if (dest / "level.dat").is_file():
+                    self.performance_info.setText(f"Last selected world · {dest}")
+                    return
+            except (OSError, ValueError):
+                pass
         settings = self.launcher.config.get("performance_server")
         if not settings:
             self.performance_info.setText("Choose an existing world when you first host a performance server.")
@@ -856,29 +866,8 @@ class Window(QMainWindow):
 
     def host_performance_server(self):
         self.require_idle()
-        if not self.launcher.config.get("performance_server") and not self.configure_performance_server():
-            return
-        settings = self.launcher.config["performance_server"]
-        prompt = QMessageBox(self)
-        prompt.setWindowTitle("Start performance server?")
-        prompt.setTextFormat(Qt.TextFormat.PlainText)
-        world = Path(settings["world"])
-        directory = modded_host.destination(self.launcher, world)
-        if directory:
-            action = "Resume the modded copy" if directory.exists() else (
-                f"Stop the source server before continuing. Copy {world} once")
-            prompt.setText(
-                f"{action} and host on port {settings['port']}?\n\n"
-                f"Progress will be saved here\n{directory / world.name}\n\n"
-                "AdventureZ, Cataclysm and Stalwart Dungeons run on the host. "
-                "Vantage runs on clients. Everyone should join with the matching 4.0.1 profile.")
-        else:
-            prompt.setText(f"Start on port {settings['port']} and save changes to this world?\n\n{settings['world']}\n\nServer program folder\n{settings['checkout']}")
-        prompt.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel)
-        prompt.setDefaultButton(QMessageBox.StandardButton.Cancel)
-        if prompt.exec() != QMessageBox.StandardButton.Yes:
-            return
-        self.start_work(lambda _progress: self.launcher.launch_performance_server(), self.performance_server_started)
+        from .world_picker import choose
+        choose(self)
 
     def performance_server_started(self, address):
         self.address.setText(address)
