@@ -240,6 +240,8 @@ def main():
         folder.mkdir()
         subprocess.run([args.backend, 'check', jar, args.output/'review'], check=True)
         convert(args.output/'review/carry', folder, native_coral=args.native_coral)
+        from repair_models import repair
+        print("Model audit", repair(jar, folder))
         complete_recipes(jar, folder / "data/cataclysm")
         if args.native_coral:
             boss_loot(jar, folder / "data/cataclysm")

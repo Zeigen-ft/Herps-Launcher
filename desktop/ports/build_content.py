@@ -181,6 +181,8 @@ def main():
             raise ValueError('Unexpected input build: '+jar.name)
     args.output.mkdir(parents=True,exist_ok=False)
     for folder in (adventure(args.adventure,args.output,args.backend),stalwart(args.stalwart,args.output)):
+        from repair_models import repair
+        print("Model audit", repair(args.adventure if folder.name == "adventurez" else args.stalwart, folder))
         tool=args.tool.resolve()
         subprocess.run([tool,'build'],cwd=folder,check=True)
         package=folder/'target/horizon-mod'/(folder.name+'.hmod')
