@@ -1,0 +1,66 @@
+name: Herps 4.0.1 Mac disk images
+on:
+  push:
+    branches: [release/herps-4.0.1-macos]
+    paths: [.github/workflows/mac401.yml, 'desktop/**', 'mac401/**', test_host401.py]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            label: Apple-Silicon
+            sha: dead1b97b6103550c3012ab9b2059671d50d01833c7ee9c008452ba5d03108a2
+          - runner: macos-15-intel
+            label: Intel
+            sha: 02388c27bacf3ff0996bbe2daf44780301314bf3cff2ed4b60ae8953215892a7
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      LABEL: ${{ matrix.label }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v6
+      - name: Install relocatable runtime and test launcher
+        run: |
+          uv python install 3.12.12 --install-dir "$RUNNER_TEMP/python" --no-bin
+          mv "$RUNNER_TEMP"/python/cpython-3.12.12-* runtime
+          uv pip install --python runtime/bin/python3 --target runtime/lib/python3.12/site-packages PySide6-Essentials==6.8.3 shiboken6==6.8.3 PyYAML==6.0.2 nbtlib==2.0.4 numpy==2.2.6
+          runtime/bin/python3 -I -B -c "import PySide6.QtWidgets, nbtlib, yaml"
+          runtime/bin/python3 -B test_host401.py
+      - name: Retrieve verified Mac preparation assets
+        run: |
+          gh release download v3.0.0 -p "Herps-Launcher-3.0.0-macOS-$LABEL.dmg" -O base.dmg
+          echo "${{ matrix.sha }}  base.dmg" | shasum -a 256 -c -
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/base" base.dmg
+          ditto "$RUNNER_TEMP/base/Herspers Minecraft.app" "Herspers Minecraft.app"
+          ditto "$RUNNER_TEMP/base/Herps Launcher.app/Contents/Frameworks/herps-host" herps-host
+          ditto "$RUNNER_TEMP/base/Herps Launcher.app/Contents/Resources/targeted-content" targeted-content
+          hdiutil detach "$RUNNER_TEMP/base"
+      - name: Retrieve native engine pair
+        run: |
+          gh run watch 49999522281 --interval 45 --exit-status
+          for variant in mac preview; do
+            gh run download 49999522281 -n "${{ matrix.runner }}-$variant" -D inputs
+            mkdir "$variant"
+            tar xzf "inputs/$variant.tgz" -C "$variant"
+          done
+      - name: Assemble, sign and verify installed app
+        run: python mac401/package.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Herps401-${{ matrix.label }}
+          path: |
+            Herps-*.dmg
+            *.sha256
+          if-no-files-found: error

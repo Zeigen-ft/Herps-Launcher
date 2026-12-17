@@ -16,16 +16,22 @@ BASE = Path(__file__).resolve().parents[1]
 SERVER = '33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c'
 FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
+JAVAC = "bin/javac.exe" if os.name == "nt" else "bin/javac"
+
+
 def java_home():
     possible = []
     if os.getenv('JAVA_HOME'):
         possible.append(Path(os.environ['JAVA_HOME']))
     if shutil.which('javac'):
         possible.append(Path(shutil.which('javac')).resolve().parents[1])
+    if sys.platform == "darwin":
+        for root in (Path("/Library"), Path.home() / "Library"):
+            possible.extend((root / "Java/JavaVirtualMachines").glob("*/Contents/Home"))
     for vendor in ('Eclipse Adoptium','Java','Microsoft','Amazon Corretto','BellSoft','OpenJDK'):
         possible.extend((Path(os.environ.get('ProgramFiles','C:/Program Files'))/vendor).glob('*25*'))
     for p in possible:
-        if (p/'bin/javac.exe').exists() and (p/'release').is_file() and 'JAVA_VERSION="25' in (p/'release').read_text(errors='ignore'):
+        if (p / JAVAC).exists() and (p/'release').is_file() and 'JAVA_VERSION="25' in (p/'release').read_text(errors='ignore'):
             return p
 
 def run(cmd, log, emit):

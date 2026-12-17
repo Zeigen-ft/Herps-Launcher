@@ -48,7 +48,8 @@ class HostTest(unittest.TestCase):
         checkout = base / "performance"
         core.atomic(checkout / "OPTIMIZED-SERVER.txt", b"")
         core.atomic(checkout / "Herspers-Minecraft.exe", b"launcher")
-        app.set_performance_server(checkout, self.world, 25565)
+        with patch.object(core.platform, "system", return_value="Windows"):
+            app.set_performance_server(checkout, self.world, 25565)
         self.directory = modded_host.destination(app, self.world)
         self.binary = base / "engine/horizon-client.exe"
         core.atomic(self.binary, b"HERPS_PERF_BIND")
@@ -126,6 +127,22 @@ class HostTest(unittest.TestCase):
         self.assertFalse(self.directory.exists())
         app.config["profile"] = "default"
         self.assertIsNone(modded_host.destination(app, self.world))
+
+    def test_mac_terminal_launch(self):
+        import subprocess
+        from herps_launcher import perf_server
+        path = self.app.state / "host path with ' single quote"
+        path.mkdir()
+        script = "import os; print(os.getcwd(), os.environ['HERPS_PERF_BIND'])"
+        with patch.object(subprocess, "run") as run:
+            perf_server.open_terminal(self.app.state, path, [sys.executable, "-c", script],
+                                      {"HERPS_PERF_BIND": "100.70.1.2", "OTHER": "private"})
+            command = Path(run.call_args.args[0][-1])
+        self.assertNotIn("private", command.read_text())
+        if sys.platform != "win32":
+            result = subprocess.check_output([command], text=True)
+            self.assertEqual(result.strip(), str(path.resolve()) + " 100.70.1.2")
+            self.assertFalse(command.exists())
 
     def test_no_implicit_eula(self):
         (self.world.parent / "eula.txt").unlink()

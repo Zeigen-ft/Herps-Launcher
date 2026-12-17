@@ -31,3 +31,29 @@ def launch(cfg, binary):
         "HERPS_PERF_LAZY_ROTATIONS": str(int(cfg.get("lazy_rotations", True))),
     }
     return cmd, env
+
+
+def open_terminal(state, folder, command, env):
+    """Run the host with an interactive console for the server's stop command."""
+    import shlex
+    import subprocess
+    import tempfile
+
+    overrides = {key: value for key, value in env.items()
+                 if key in ("HERPS_PERF_BIND", "HORIZON_HOME", "HERPS_MODEL_PREVIEW_DIR",
+                            "HERPS_PERF_TYPED_SELECTORS", "HERPS_PERF_LAZY_ROTATIONS")}
+    overrides.update(HORIZON_NO_AUDIO="1", HORIZON_LAUNCHER_NO_SELF_UPDATE="1")
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".command", prefix="Host-", dir=state,
+                                     encoding="utf-8", delete=False) as script:
+        path = Path(script.name)
+        script.write('#!/bin/bash\nset -e\n/bin/rm -f "$0"\n')
+        script.write("cd " + shlex.quote(str(folder)) + "\n")
+        for key, value in overrides.items():
+            script.write(f"export {key}={shlex.quote(value)}\n")
+        script.write("exec " + shlex.join(command) + "\n")
+    path.chmod(0o700)
+    try:
+        subprocess.run(["/usr/bin/open", "-a", "Terminal", str(path)], check=True)
+    except (OSError, subprocess.CalledProcessError):
+        path.unlink(missing_ok=True)
+        raise

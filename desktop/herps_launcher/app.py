@@ -216,7 +216,7 @@ class Window(QMainWindow):
         self.require_idle()
         self.statusBar().showMessage("Checking Minecraft 26.3 files…")
         self.start_work(lambda emit: guide.check(self.launcher), self.setup_result,
-                        lambda msg: QMessageBox.warning(self, "Game folder unavailable",msg+"\nUse Settings → Felled preset to select the bundled game."))
+                        lambda msg: QMessageBox.warning(self, "Game folder unavailable",msg+"\nUse Settings to select the bundled game."))
 
     def setup_result(self, result):
         from . import onboarding as guide
@@ -225,10 +225,12 @@ class Window(QMainWindow):
             self.statusBar().showMessage("Game files verified. Choose Play or set up the four mods.")
             return
         mc=Path(os.getenv("APPDATA",str(Path.home())))/".minecraft"
+        if sys.platform == "darwin":
+            mc = Path.home() / "Library/Application Support/minecraft"
         if not (mc/"versions/26.3/26.3.jar").is_file():
             QMessageBox.information(self,"Locate Minecraft Java 26.3",
-                "Launch Minecraft Java Edition 26.3 once through the official launcher, then select your .minecraft folder. It should contain versions, libraries and assets.")
-            folder=QFileDialog.getExistingDirectory(self,"Choose your .minecraft folder",str(mc))
+                "Launch Minecraft Java Edition 26.3 once through the official launcher, then select your Minecraft folder. It should contain versions, libraries and assets.")
+            folder=QFileDialog.getExistingDirectory(self,"Choose your Minecraft folder",str(mc))
             if not folder:
                 return
             mc=Path(folder)
@@ -238,19 +240,24 @@ class Window(QMainWindow):
         if not java:
             box=QMessageBox(self)
             box.setWindowTitle("Java development kit 25 required")
-            box.setText("Choose your JDK 25 folder, or download the Windows x64 JDK from Eclipse Adoptium and run Game setup again after installation.")
+            box.setText("Choose your JDK 25 folder, or download the JDK for this computer from Eclipse Adoptium and run Game setup again after installation.")
             choose=box.addButton("Choose folder",QMessageBox.AcceptRole)
             download=box.addButton("Get JDK 25",QMessageBox.ActionRole)
             box.addButton(QMessageBox.Cancel)
             box.exec()
             if box.clickedButton() is download:
-                QDesktopServices.openUrl(QUrl("https://adoptium.net/temurin/releases/?version=25&os=windows&arch=x64&package=jdk"))
+                system = "mac" if sys.platform == "darwin" else "windows"
+                arch = "aarch64" if platform.machine() == "arm64" else "x64"
+                QDesktopServices.openUrl(QUrl(f"https://adoptium.net/temurin/releases/?version=25&os={system}&arch={arch}&package=jdk"))
                 return
             if box.clickedButton() is not choose: return
             folder=QFileDialog.getExistingDirectory(self,"Select JDK 25, above the bin folder")
             if not folder: return
             java=Path(folder)
-            if not (java/"bin/javac.exe").is_file(): raise ValueError("Choose a JDK folder containing bin/javac.exe.")
+            if (java / "Contents/Home").is_dir():
+                java = java / "Contents/Home"
+            if not (java / guide.JAVAC).is_file():
+                raise ValueError(f"Choose a JDK folder containing {guide.JAVAC}.")
         box=QMessageBox(self)
         box.setWindowTitle("Prepare game files")
         box.setText("Herps needs the official 26.3 server JAR to prepare resources from your copy of Minecraft. No server will start. Herps verifies the JAR before use.\n\n"+str(mc))
@@ -708,7 +715,7 @@ class Window(QMainWindow):
     def multiplayer_page(self):
         box = self.page("Multiplayer", "Connect both PCs to Tailscale. Type stop in the host console to save and shut down.")
         self.button(box, "Host regular server", self.host)
-        if platform.system() == "Windows":
+        if platform.system() in ("Windows", "Darwin"):
             self.button(box, "Host performance server", self.host_performance_server)
             self.performance_info = QLabel()
             self.performance_info.setWordWrap(True)
@@ -802,7 +809,7 @@ class Window(QMainWindow):
 
     def host(self):
         self.require_idle()
-        if platform.system() == "Windows" and modded_host.four_pack(self.launcher):
+        if modded_host.four_pack(self.launcher):
             return self.host_performance_server()
         self.start_work(lambda _: self.launcher.regular_host_installation(), self.open_host_console)
 
@@ -825,12 +832,15 @@ class Window(QMainWindow):
     def configure_performance_server(self):
         self.require_idle()
         settings = self.launcher.config.get("performance_server", {})
-        default_checkout = (Path(sys.executable).parent / "performance-server" if getattr(sys, "frozen", False)
-                            else Path(__file__).resolve().parents[2] / "performance-server")
-        checkout = QFileDialog.getExistingDirectory(self, "Select the extracted optimized server folder or built Herps checkout",
-                                                    settings.get("checkout", str(default_checkout)))
-        if not checkout:
-            return False
+        if platform.system() == "Darwin":
+            checkout = str(self.launcher.installation().root)
+        else:
+            default_checkout = (Path(sys.executable).parent / "performance-server" if getattr(sys, "frozen", False)
+                                else Path(__file__).resolve().parents[2] / "performance-server")
+            checkout = QFileDialog.getExistingDirectory(self, "Select the extracted optimized server folder or built Herps checkout",
+                                                        settings.get("checkout", str(default_checkout)))
+            if not checkout:
+                return False
         world = QFileDialog.getExistingDirectory(self, "Select the world folder inside your server copy",
                                                  settings.get("world", str(self.launcher.support / "servers")))
         if not world:
@@ -1128,6 +1138,6 @@ def main():
         return 1
     window = Window(launcher)
     window.show()
-    if sys.platform=="win32" and not (launcher.support/"resources"/GAME).is_dir():
+    if sys.platform in ("darwin", "win32") and not (launcher.support/"resources"/GAME).is_dir():
         QTimer.singleShot(100,lambda: window.guard(window.setup_game))
     return app.exec()

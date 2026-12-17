@@ -14,7 +14,8 @@ from herps_engine_payload import ENGINE_SHA
 from herps_launcher import core, port_lock, preview_runtime
 from ports.build_native_previews import build
 
-TARGET='x86_64-pc-windows-msvc'
+TARGET = core.target()
+CLIENT = preview_runtime.filename(TARGET)
 EXPECTED={
     'adventure': ('AdventureZ 1.6.2 for 26.3','f88e8f763b989a5bda9e37d247a3f308b63f9b670ed03c22a15aeee4c03cfd03'),
     'stalwart': ('Stalwart Dungeons 1.2.8 for 1.20.1','c0b967220e751629da248151a30d8d21f9cf3afc6c92da0aa8bd838a05f8fd7a'),
@@ -37,7 +38,7 @@ def prepare(folder,dest,tools,engine):
     if dest.exists() or dest.is_symlink():
         raise ValueError("This profile already has a prepared pack. Use Install locked packages or a new profile.")
     sources=inputs(folder)
-    if core.digest(engine/'horizon-client.exe')!=ENGINE_SHA:
+    if core.digest(engine / CLIENT)!=ENGINE_SHA:
         raise ValueError("Bundled engine failed verification")
     hud=ROOT/'vantage_hud.hmod'
     if core.digest(hud)!='5b6bc29be039306a313e7a3aedb7c45bd715ec390c6772e807175295c5df7f85':
@@ -62,7 +63,7 @@ def prepare(folder,dest,tools,engine):
             raise ValueError("Incomplete model set")
         runtime=out/'runtimes'/TARGET
         runtime.mkdir(parents=True)
-        binary=runtime/'horizon-client.exe'
+        binary=runtime / CLIENT
         shutil.copy2(engine/binary.name,binary)
         if core.digest(binary)!=ENGINE_SHA: raise ValueError('Engine copy failed')
         core.json_write(runtime/'runtime.json',preview_runtime.receipt(binary,TARGET))

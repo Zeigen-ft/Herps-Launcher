@@ -228,7 +228,7 @@ def launch_runtime(app, *, hosting=False):
             raise ValueError("Select the matching preview runtime in Mods before hosting.")
         return None
     binary, models = selected
-    bundled = Path(__file__).resolve().parents[1] / "engine" / "horizon-client.exe"
+    bundled = Path(__file__).resolve().parents[1] / "engine" / binary.name
     if not bundled.is_file():
         if hosting:
             raise ValueError("Reinstall Herps 4.0.1 to restore the modded server engine.")

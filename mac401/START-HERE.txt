@@ -1,0 +1,31 @@
+Herps Launcher 4.0.1 for macOS 15 or later
+
+Quit the game and stop any running server. Back up your saves before upgrading.
+Copy Herps Launcher.app to Applications and eject the disk image. The game and
+conversion tools are inside the app. Keep older game and model folders for any
+profiles that refer to them. This build is ad hoc signed and lacks Apple notarization.
+
+Open Herps Launcher. Existing players can select their profile and choose Play.
+For first-time setup, run Minecraft Java Edition 26.3 once in the official
+launcher, install JDK 25 for your Mac, then choose Game setup. Select your own
+server JAR or download the matching file from Mojang during setup.
+
+For the optional four-mod profile, choose Set up four mods. Select a folder
+containing your original AdventureZ 1.6.2 (26.3), Stalwart Dungeons 1.2.8
+(1.20.1) and L_Ender's Cataclysm 3.33 (1.21.1) JARs. Keep converted files private.
+Vantage is bundled. The ports implement a subset of the original gameplay.
+
+Connect both Macs or PCs to the same Tailscale network. For a first server,
+use an unmodded profile and Host regular server to create a world. Type stop
+in Terminal and wait for it to save. For modded hosting, select the matching
+four-mod profile on each computer. On the host choose Multiplayer > Host
+performance server. Select the world folder containing level.dat. Its parent
+should contain server.properties. Check the separate copy path and start.
+The server uses the three shared mods. Vantage runs on clients. Wait for Done
+and join using the address and your usual player name. Type stop to save.
+
+Data folder in Finder (Go > Go to Folder)
+~/Library/Application Support/Herspers Minecraft
+
+An empty rideable minecart on rails picks up an awake villager on contact.
+Use a powered activator rail to eject it.

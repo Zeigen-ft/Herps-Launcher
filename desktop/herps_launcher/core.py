@@ -445,7 +445,9 @@ class Launcher:
         checkout = Path(settings["checkout"]).resolve()
         binary = perf_server.release_binary(checkout)
         packaged = checkout / "Herspers-Minecraft.exe"
-        if (checkout / "OPTIMIZED-SERVER.txt").is_file() and packaged.is_file():
+        if platform.system() == "Darwin":
+            binary = self.installation().binary("horizon-client")
+        elif (checkout / "OPTIMIZED-SERVER.txt").is_file() and packaged.is_file():
             binary = packaged
         elif not (checkout / "scripts/perf-server/profile.py").is_file() or not binary.is_file():
             raise ValueError("Choose the extracted folder containing OPTIMIZED-SERVER.txt or your built performance checkout")
@@ -522,8 +524,8 @@ class Launcher:
         return self.installation()
 
     def launch_performance_server(self):
-        if platform.system() != "Windows":
-            raise ValueError("Hosting a prebuilt performance server from the launcher requires Windows")
+        if platform.system() not in ("Windows", "Darwin"):
+            raise ValueError("Dedicated hosting requires Windows or macOS")
         if self.performance_host is not None and self.performance_host.poll() is None:
             raise ValueError("The performance server is already running. Type stop in its console before starting it again.")
         settings = self.config.get("performance_server")
@@ -571,6 +573,9 @@ class Launcher:
             }, binary)
             if directory:
                 env["HERPS_MODEL_PREVIEW_DIR"] = str(models)
+        if platform.system() == "Darwin":
+            perf_server.open_terminal(self.state, world.parent, cmd, env)
+            return address
         self.performance_host = subprocess.Popen(cmd, cwd=world.parent, env=env,
                                                  creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
         return address
