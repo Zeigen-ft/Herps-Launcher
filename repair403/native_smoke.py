@@ -21,7 +21,7 @@ def verify(binary):
                    HORIZON_TELEMETRY_URL="off", HORIZON_LAUNCHER_NO_SELF_UPDATE="1")
         def run(*args):
             return subprocess.run([binary, *args], cwd=d, env=env,
-                                  capture_output=True, timeout=60)
+                                  stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
         api = run("--launch-api")
         assert api.returncode == 0 and json.loads(api.stdout)["minecraft"] == core.GAME
         print("Launch API confirmed", core.GAME)
