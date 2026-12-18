@@ -1,13 +1,13 @@
-# Herps Launcher 4.0.4 for Windows and Mac
+# Herps Launcher 4.0.5 for Windows and Mac
 
 [Mac installation](#mac-installation) · [Windows installation](#first-installation) · [Upgrade from an older version](#upgrade-from-an-older-version) · [Four mods](#four-mods) · [Multiplayer](#multiplayer) · [Troubleshooting](#troubleshooting)
 
 ## Mac installation
 
-[Mac Apple Silicon](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.4/Herps-Launcher-4.0.4-macOS-Apple-Silicon.dmg) · [Mac Intel](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.4/Herps-Launcher-4.0.4-macOS-Intel.dmg) · [Mac checksums](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.4/SHA256SUMS.txt)
+[Mac Apple Silicon](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.5/Herps-Launcher-4.0.5-macOS-Apple-Silicon.dmg) · [Mac Intel](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.5/Herps-Launcher-4.0.5-macOS-Intel.dmg) · [Mac checksums](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.5/SHA256SUMS.txt)
 
 1. Open **Apple menu → About This Mac**. For an M-series chip choose Apple Silicon. For an Intel processor choose Intel. Both builds target macOS 15 or later. They use ad hoc signatures and lack Apple notarization. Compare the DMG with the published checksum using `shasum -a 256`.
-2. Stop any server, close the game and back up `~/Library/Application Support/Herspers Minecraft` and any external worlds. Open the DMG, drag **Herps Launcher.app** into Applications and eject the image. Herps 4.0.4 includes the game, mod tools and Metal support in one app.
+2. Stop any server, close the game and back up `~/Library/Application Support/Herspers Minecraft` and any external worlds. Open the DMG, drag **Herps Launcher.app** into Applications and eject the image. Herps 4.0.5 includes the game, mod tools and Metal support in one app.
 3. Open Herps Launcher and select your profile. For first-time setup, run Minecraft Java Edition 26.3 once in the official launcher. Install JDK 25 and choose **Game setup**. The default folder is `~/Library/Application Support/minecraft`. If prompted, select the JDK bundle or its `Contents/Home` folder.
 4. For the optional [four mods](#four-mods), use your original JARs on each computer. For [multiplayer](#multiplayer), connect Tailscale. On Mac, **Host performance server** uses the bundled engine and asks for the world and port. Keep Terminal open and type `stop` to save. Modded copies live under `~/Library/Application Support/Herspers Minecraft/servers`.
 
@@ -17,10 +17,10 @@ Choose **one** download for Windows 10 or 11 on a 64-bit Intel or AMD PC.
 
 | Download | How to open it |
 | --- | --- |
-| [Windows installer](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.4/Herps-4.0.4-Windows-x64-Setup.exe) (recommended) | Run Setup. The desktop shortcut is optional. Open **Herps Launcher 4** from Start. |
-| [Portable ZIP](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.4/Herps-4.0.4-Windows-x64-Portable.zip) | Right-click the ZIP, choose **Extract All**, then open **Herps 4 → Herps Launcher.exe**. Keep the folder together. |
+| [Windows installer](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.5/Herps-4.0.5-Windows-x64-Setup.exe) (recommended) | Run Setup. The desktop shortcut is optional. Open **Herps Launcher 4** from Start. |
+| [Portable ZIP](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.5/Herps-4.0.5-Windows-x64-Portable.zip) | Right-click the ZIP, choose **Extract All**, then open **Herps 4 → Herps Launcher.exe**. Keep the folder together. |
 
-The Windows files are unsigned. Download them from the [4.0 release page](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.4). To verify a download, run `Get-FileHash` on it in PowerShell and compare the SHA-256 value with [SHA256SUMS.txt](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.4/SHA256SUMS.txt). The automatic source archives are for developers.
+The Windows files are unsigned. Download them from the [4.0 release page](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.5). To verify a download, run `Get-FileHash` on it in PowerShell and compare the SHA-256 value with [SHA256SUMS.txt](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.5/SHA256SUMS.txt). The automatic source archives are for developers.
 
 ## First installation
 
@@ -39,17 +39,19 @@ Use these steps for Felled, 2.0, 3.0, 3.1 and earlier 4.0 releases, including Ro
 
 1. Type `stop` in any running server console and wait for it to close. Exit the game and launcher.
 2. Press **Win + R**, enter `%LOCALAPPDATA%\Herspers Minecraft`, and press Enter. Copy that folder to a separate backup location. Back up any server worlds kept elsewhere too.
-3. Run 4.0.4 Setup to update Herps 4. Portable users should extract the ZIP into a new folder. Keep older engine, kit and model folders where they are. Existing profiles may still refer to them.
+3. Run 4.0.5 Setup to update Herps 4. Portable users should extract the ZIP into a new folder. Keep older engine, kit and model folders where they are. Existing profiles may still refer to them.
 4. Open **Herps Launcher 4**. On **Home**, check the version and select your existing profile. If resources are already prepared, press **Play**. If preparation fails, follow steps 3–6 under [First installation](#first-installation).
-5. Check that your worlds appear before opening an important save. If the launcher still points to an older portable game, select the bundled 4.0.4 game folder in Settings to use the updated engine.
+5. Check that your worlds appear before opening an important save. If the launcher still points to an older portable game, select the bundled 4.0.5 game folder in Settings to use the updated engine.
 
 For the earlier Felled graphics settings, choose **Settings → Felled preset → Save settings**. This selects 1280 × 720, 16 chunks and Vulkan. If you want to keep your existing graphics settings, skip this step.
 
 ## Four mods
 
-**Optional.** If you already have a working mod profile, select it on Home. Running setup again creates another profile.
+Open **Home → Set up four mods** or use the same button under **Mods**. If you already have a working four-mod profile, select it and click **Use profile**. You can continue playing with the same worlds and mod lock.
 
-1. Put the three exact original JARs together in one folder, such as `D:\HERPS MODS`. Keep them unextracted. Setup checks the file contents, so renaming a different build will not work.
+![Herps four-mod setup with local folders and optional Modrinth lookup](four-mod-setup.png)
+
+1. For a new profile, choose **Open game mods folder** and put the three original JARs there without extracting them. You can also leave them in Downloads or Downloads/HERPS MODS, or choose another folder. Setup checks the file contents, so a renamed copy works only if it matches the required build.
 
    | Mod | Original file |
    | --- | --- |
@@ -57,8 +59,8 @@ For the earlier Felled graphics settings, choose **Settings → Felled preset �
    | Stalwart Dungeons | `stalwart-dungeons-1.20.1-1.2.8.jar` |
    | L_Ender's Cataclysm | `L_Ender's Cataclysm 1.21.1-3.33.jar` |
 
-2. Select **Home → Set up four mods**. Review the permissions and confirm. Choose the folder containing all three files. Herps includes its own Vantage HUD adaptation.
-3. Wait for setup to finish. Herps selects a new profile such as `herps4` or `herps4_2`, installs the locked packages and selects the matching engine automatically. Keep the converted files private.
+2. If needed, check **Try Modrinth** to let the launcher contact Modrinth for missing files. It keeps verified downloads locally. Some versions may be unavailable. If setup lists a missing file, add that exact original JAR from the mod publisher and retry. Vantage HUD is included.
+3. Review the permissions and choose **Install four mods**. Herps converts the JARs locally and selects a new profile such as `herps4`. The four enabled packages go in that profile’s `horizon-mods` folder. Keep converted files private. To join friends, choose **Multiplayer** with the matching profile active.
 4. Press **Play** and create a **new** Creative world with commands enabled and Normal difficulty. Press **V** to toggle the HUD. Check the Creative inventory for the three content mods.
 5. To test creatures, stand in an open area and run one command at a time. Move to a different spot between tests.
 
@@ -103,7 +105,7 @@ Use an empty rideable minecart on rails. Move it into contact with an awake vill
 
 If the game freezes or graphics become corrupted on Windows, quit the game and note the existing renderer and render distance. Choose **Settings → DX12 · 12 chunks → Save settings** and relaunch. This optional workaround helped in one Windows test. To undo it, restore the previous settings and restart. On Mac, keep **Auto** for Metal.
 
-To investigate a slowdown, open **Live Diagnostics**, check **Record diagnostics on the next Play or Join** and leave the launcher open while you play. Use **Copy report** or **Open reports folder** after the issue occurs. The report stays local, keeps the latest 300 samples and can affect performance while recording. Record the renderer separately because the report omits it. [Read the metrics guide](https://github.com/Zeigen-ft/Herps-Launcher/blob/v4.0.4/repair403/DIAGNOSTICS.md).
+To investigate a slowdown, open **Live Diagnostics**, check **Record diagnostics on the next Play or Join** and leave the launcher open while you play. Use **Copy report** or **Open reports folder** after the issue occurs. The report stays local, keeps the latest 300 samples and can affect performance while recording. Record the renderer separately because the report omits it. [Read the metrics guide](https://github.com/Zeigen-ft/Herps-Launcher/blob/v4.0.5/repair403/DIAGNOSTICS.md).
 
 ## Troubleshooting
 
@@ -116,7 +118,7 @@ To investigate a slowdown, open **Live Diagnostics**, check **Record diagnostics
 | Old worlds missing | Check the profile on Home. **Clean startup** uses a separate game directory. Return to the original profile and use normal **Play**. |
 | Mods missing or wrong version | Check the three builds above. Choose the generated profile and use **Play**. Avoid importing the same mods twice. |
 | Launch fails with mods | Try **Clean startup** to isolate the issue. Keep modded saves in their original profile. |
-| Python icon on the Windows taskbar | Close Herps, run 4.0.4 Setup, then unpin the old Herps shortcut and pin **Herps Launcher 4** from Start. For portable installs, pin the extracted **Herps Launcher.exe**. |
+| Python icon on the Windows taskbar | Close Herps, run 4.0.5 Setup, then unpin the old Herps shortcut and pin **Herps Launcher 4** from Start. For portable installs, pin the extracted **Herps Launcher.exe**. |
 | Low frame rate | Try the Felled preset, or reduce render distance under Settings. |
 | Cannot join | Check the host console, Tailscale status, address, port and matching package versions. |
 

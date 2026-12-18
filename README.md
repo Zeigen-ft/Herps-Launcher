@@ -1,10 +1,10 @@
-# Herps Launcher 4.0.4
+# Herps Launcher 4.0.5
 
-[**Download Windows Setup**](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.4/Herps-4.0.4-Windows-x64-Setup.exe) · [Windows portable ZIP](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.4/Herps-4.0.4-Windows-x64-Portable.zip) · [Release notes](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.4)
+[**Download Windows Setup**](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.5/Herps-4.0.5-Windows-x64-Setup.exe) · [Windows portable ZIP](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.5/Herps-4.0.5-Windows-x64-Portable.zip) · [Release notes](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.5)
 
-[Mac Apple Silicon](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.4/Herps-Launcher-4.0.4-macOS-Apple-Silicon.dmg) · [Mac Intel](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.4/Herps-Launcher-4.0.4-macOS-Intel.dmg) · [SHA-256 checksums](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.4/SHA256SUMS.txt)
+[Mac Apple Silicon](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.5/Herps-Launcher-4.0.5-macOS-Apple-Silicon.dmg) · [Mac Intel](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.5/Herps-Launcher-4.0.5-macOS-Intel.dmg) · [SHA-256 checksums](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.5/SHA256SUMS.txt)
 
-4.0.4 fixes the Python icon on the Windows taskbar. If you still see the old pin, unpin it and pin **Herps Launcher 4** from Start. [Try the Windows freeze workaround or record a session](docs/HERPS-4.md#live-diagnostics).
+**[Set up all four mods together](docs/HERPS-4.md#four-mods)** from the game’s mods folder or Downloads. Herps can also look for missing files on Modrinth. Vantage HUD is included. [Try the Windows freeze workaround or record a session](docs/HERPS-4.md#live-diagnostics).
 
 ## Start here
 
@@ -16,7 +16,7 @@
 
 Herps 4.0 runs on Windows 10 and 11 x64 and macOS 15 or later and uses your own Minecraft Java Edition 26.3 files. First-time preparation requires JDK 25. The launcher includes the conversion tools. The four optional mod ports are partial.
 
-[4.0 source](https://github.com/Zeigen-ft/Herps-Launcher/tree/v4.0.4/desktop) · [Mac source](https://github.com/Zeigen-ft/Herps-Launcher/tree/v4.0.4/mac401)
+[4.0 source](https://github.com/Zeigen-ft/Herps-Launcher/tree/v4.0.5/desktop) · [Mac source](https://github.com/Zeigen-ft/Herps-Launcher/tree/v4.0.5/mac401)
 
 ## Earlier launcher documentation
 
