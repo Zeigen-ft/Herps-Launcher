@@ -1,4 +1,4 @@
-Herps Launcher 4.0.3 for macOS 15 or later
+Herps Launcher 4.0.4 for macOS 15 or later
 
 Quit the game and stop any running server. Back up your saves before upgrading.
 Copy Herps Launcher.app to Applications and eject the disk image. The game and

@@ -1,4 +1,4 @@
-"""Assemble one self-contained Herps 4.0.3 app and verify the released disk image."""
+"""Assemble one self-contained Herps 4.0.4 app and verify the released disk image."""
 import json
 import os
 from pathlib import Path

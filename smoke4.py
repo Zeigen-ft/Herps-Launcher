@@ -3,12 +3,12 @@ from pathlib import Path
 import json, sys, os, tempfile, subprocess, runpy
 base=Path(sys.argv[1]).resolve()
 sys.path.insert(0,str(base/'launcher'))
-os.environ['QT_QPA_PLATFORM']='offscreen'
+os.environ['QT_QPA_PLATFORM']='windows'
 from PySide6.QtWidgets import QApplication
 from herps_launcher import app,core,onboarding,schematic_client
 import four_pack, nbtlib, yaml
 from PySide6.QtCore import QTimer
-assert app.__version__=='4.0.3'
+assert app.__version__=='4.0.4'
 with tempfile.TemporaryDirectory() as d:
     os.environ['LOCALAPPDATA']=d
     for folder in ['game/Herspers-Minecraft','felled/Herspers-Minecraft','performance-server']:
@@ -34,13 +34,28 @@ with tempfile.TemporaryDirectory() as d:
     assert (base/'launcher/bin/horizon-port-pack.exe').is_file()
     assert core.digest(base/'launcher/vantage_hud.hmod')=='5b6bc29be039306a313e7a3aedb7c45bd715ec390c6772e807175295c5df7f85'
     def inspect():
-        qt=QApplication([])
+        qt=app.create_application([])
+        identity = ctypes.c_wchar_p()
+        ctypes.OleDLL("shell32").GetCurrentProcessExplicitAppUserModelID(ctypes.byref(identity))
+        try:
+            assert identity.value == "Herspers.HerpsLauncher.4", identity.value
+        finally:
+            ctypes.windll.ole32.CoTaskMemFree(identity)
+        assert not qt.windowIcon().pixmap(32, 32).isNull()
         launcher=app.Launcher()
         assert launcher.installation().root==(base/'felled/Herspers-Minecraft').resolve()
         assert not onboarding.check(launcher)[1]
         w=app.Window(launcher)
         w.show()
-        assert '4.0.3' in w.windowTitle()
+        qt.processEvents()
+        from ctypes import wintypes
+        send = ctypes.windll.user32.SendMessageW
+        send.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+        send.restype = wintypes.HICON
+        for size in (0, 1):
+            assert send(int(w.winId()), 0x007F, size, 0), "WM_GETICON failed"
+        print("Herps shell identity and small and large window icons verified")
+        assert '4.0.4' in w.windowTitle()
         for size in [(800,520),(1280,720)]:
             w.resize(*size)
             for page in range(8):

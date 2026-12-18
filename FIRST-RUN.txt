@@ -1,4 +1,4 @@
-Herps Launcher 4.0.3   |   Windows 10 and 11 x64
+Herps Launcher 4.0.4   |   Windows 10 and 11 x64
 
 1. Close older copies of Herps. Open Herps Launcher from Start.
    Portable users should extract the entire ZIP before opening Herps Launcher.exe.

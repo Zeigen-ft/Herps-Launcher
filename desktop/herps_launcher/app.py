@@ -76,6 +76,20 @@ class Worker(QThread):
             self.failed.emit(str(error))
 
 
+# Keep this stable across updates and in sync with both shortcuts in herps4.iss.
+WINDOWS_APP_ID = "Herspers.HerpsLauncher.4"
+
+
+def launcher_icon():
+    root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
+    if sys.platform == "win32":
+        icon = QIcon(str(root / "herps.ico"))
+        if not icon.isNull():
+            return icon
+    assets = root if hasattr(sys, "_MEIPASS") else root / "packaging/icons"
+    return QIcon(str(assets / "herps.png"))
+
+
 class Window(QMainWindow):
     def __init__(self, launcher=None):
         super().__init__()
@@ -84,8 +98,7 @@ class Window(QMainWindow):
         self.mod_entries = []
         self.server_entries = []
         self.setWindowTitle(f"Herps Launcher · {__version__} · Dual Host" if platform.system() == "Windows" else f"Herps Launcher · {__version__}")
-        assets = Path(sys._MEIPASS) if hasattr(sys, "_MEIPASS") else Path(__file__).resolve().parents[1] / "packaging/icons"
-        self.setWindowIcon(QIcon(str(assets / "herps.png")))
+        self.setWindowIcon(launcher_icon())
         self.resize(1280, 750)
         self.setMinimumSize(700, 440)
         shell = QWidget()
@@ -1125,11 +1138,28 @@ class Window(QMainWindow):
             event.accept()
 
 
-def main():
-    app = QApplication(sys.argv)
+def create_application(argv):
+    if sys.platform == "win32":
+        # The GUI runs in pythonw.exe. Set identity there before Qt creates any HWND.
+        import ctypes
+        try:
+            set_id = ctypes.OleDLL("shell32").SetCurrentProcessExplicitAppUserModelID
+            set_id.argtypes = [ctypes.c_wchar_p]
+            set_id(WINDOWS_APP_ID)
+        except OSError:
+            # A shell integration failure must not prevent playing.
+            pass
+    app = QApplication(argv)
+    if sys.platform == "win32":
+        app.setWindowIcon(launcher_icon())
     app.setApplicationName("Herps Launcher")
     app.setOrganizationName("Herspers")
     app.setStyleSheet(STYLE)
+    return app
+
+
+def main():
+    app = create_application(sys.argv)
     launcher = Launcher()
     single = QLockFile(str(launcher.state / "window.lock"))
     if not single.tryLock(100):

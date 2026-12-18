@@ -31,7 +31,7 @@ def smoke():
         support = Path(temp)
         qt = QApplication([])
         launcher = MacLauncher(support)
-        assert app.__version__ == "4.0.3"
+        assert app.__version__ == "4.0.4"
         assert launcher.installation().root == root.parent / "Herspers Minecraft.app"
         assert not onboarding.check(launcher)[1]
         assert four_pack.TARGET == core.target()
