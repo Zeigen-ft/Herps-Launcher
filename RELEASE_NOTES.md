@@ -1,10 +1,10 @@
-# Herps Launcher 4.0.3 for Windows and Mac
+# Herps Launcher 4.0.4 for Windows and Mac
 
 [Mac installation](docs/HERPS-4.md#mac-installation) · [Windows installation](docs/HERPS-4.md#first-installation) · [Upgrade an existing installation](docs/HERPS-4.md#upgrade-from-an-older-version) · [Four mods](docs/HERPS-4.md#four-mods) · [Multiplayer](docs/HERPS-4.md#multiplayer) · [Troubleshooting](docs/HERPS-4.md#troubleshooting)
 
-[Download 4.0.3 and read the release notes](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.3)
+[Download 4.0.4 and read the release notes](https://github.com/Zeigen-ft/Herps-Launcher/releases/tag/v4.0.4)
 
-Herps 4.0.3 updates multiplayer packet processing, terrain loading and static model conversion. It adds [Live Diagnostics and a Windows DX12 preset](docs/HERPS-4.md#live-diagnostics). World Picker remains available. [Hosting instructions](docs/HERPS-4.md#host-with-the-four-mods)
+Herps 4.0.4 gives the Windows launcher and its shortcuts a shared taskbar identity and icon. The game engines remain at 4.0.3. This release retains [Live Diagnostics and a Windows DX12 preset](docs/HERPS-4.md#live-diagnostics). World Picker remains available. [Hosting instructions](docs/HERPS-4.md#host-with-the-four-mods)
 
 ---
 
