@@ -1,4 +1,4 @@
-Herps Launcher 4.0.4 for macOS 15 or later
+Herps Launcher 4.0.5 for macOS 15 or later
 
 Quit the game and stop any running server. Back up your saves before upgrading.
 Copy Herps Launcher.app to Applications and eject the disk image. The game and
@@ -10,10 +10,14 @@ For first-time setup, run Minecraft Java Edition 26.3 once in the official
 launcher, install JDK 25 for your Mac, then choose Game setup. Select your own
 server JAR or download the matching file from Mojang during setup.
 
-For the optional four-mod profile, choose Set up four mods. Select a folder
-containing your original AdventureZ 1.6.2 (26.3), Stalwart Dungeons 1.2.8
-(1.20.1) and L_Ender's Cataclysm 3.33 (1.21.1) JARs. Keep converted files private.
-Vantage is bundled. The ports implement a subset of the original gameplay.
+Choose Set up four mods on Home or Mods. Reuse a listed profile, or create
+a new one. Choose Open game mods folder to add original JARs. Setup also
+checks Downloads and Downloads/HERPS MODS when selected. You can opt in
+to look for missing originals on Modrinth. Availability varies.
+Use AdventureZ 1.6.2 (26.3), Stalwart Dungeons 1.2.8 (1.20.1) and
+L_Ender's Cataclysm 3.33 (1.21.1). Vantage HUD is included.
+Choose Install four mods. Keep converted files private. These are partial
+ports. Use a new world for testing and a separate profile for Litematica.
 
 Connect both Macs or PCs to the same Tailscale network. For a first server,
 use an unmodded profile and Host regular server to create a world. Type stop

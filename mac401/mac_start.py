@@ -31,7 +31,7 @@ def smoke():
         support = Path(temp)
         qt = QApplication([])
         launcher = MacLauncher(support)
-        assert app.__version__ == "4.0.4"
+        assert app.__version__ == "4.0.5"
         assert launcher.installation().root == root.parent / "Herspers Minecraft.app"
         assert not onboarding.check(launcher)[1]
         assert four_pack.TARGET == core.target()
@@ -54,6 +54,20 @@ def smoke():
             assert subprocess.run(cmd + ["--initSettings"], stdin=subprocess.DEVNULL, cwd=folder, env=env, timeout=60).returncode != 0
         window = app.Window(launcher)
         window.show()
+        from PySide6.QtCore import QTimer
+        from PySide6.QtWidgets import QDialog, QPushButton
+        from herps_launcher.quick_pack import SOURCES
+        assert set(four_pack.EXPECTED) == set(SOURCES)
+        seen = []
+        def review_dialog():
+            dialog = qt.activeModalWidget()
+            if isinstance(dialog, QDialog):
+                seen.extend(b.text() for b in dialog.findChildren(QPushButton))
+                dialog.reject()
+        QTimer.singleShot(100, review_dialog)
+        window.four_mod_setup()
+        assert "Install four mods" in seen and "Open game mods folder" in seen
+        assert launcher.config["profiles"] == ["default"]
         for page in range(8):
             window.navigate(page)
             qt.processEvents()

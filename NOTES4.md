@@ -1,20 +1,22 @@
-## Windows taskbar icon fix
+## Quick four-mod setup
 
-Herps now registers its own Windows taskbar identity before opening the launcher. The application, main window, Start menu shortcut and optional desktop shortcut use the Herps icon.
+Open **Home → Set up four mods** or use the same button under **Mods**.
 
-- [Windows x64 installer](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.4/Herps-4.0.4-Windows-x64-Setup.exe) — close Herps and run Setup to refresh the shortcuts.
-- [Windows portable ZIP](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.4/Herps-4.0.4-Windows-x64-Portable.zip) — extract into a new folder and start **Herps Launcher.exe**.
+- Already playing with all four? Select your existing profile and choose **Use profile** to keep its saves and package lock.
+- Starting fresh? Choose **Open game mods folder** and add the three original JARs, or leave them in Downloads. Herps also checks the active profile’s horizon-mods folder and Downloads/HERPS MODS. You can choose another folder.
+- **Try Modrinth** optionally searches for missing files and caches verified downloads locally. Availability varies. If a build is unavailable, setup lists the exact files you still need.
+- Choose **Install four mods**. Herps checks the file hashes, converts locally and enables AdventureZ, Stalwart Dungeons, Cataclysm and Vantage HUD together in a separate profile. Choose **Play** or **Multiplayer**.
 
-If a pinned shortcut still shows Python, unpin that old Herps shortcut. Pin **Herps Launcher 4** from Start or pin **Herps Launcher.exe** from the extracted portable folder.
+Vantage HUD is bundled and stays client-side. The other three mods require the original files below. Leave them unextracted. Herps supports partial conversions of these builds.
 
-## macOS 15 and later
+- `adventurez-fabric-1.6.2-26.3.jar`
+- `stalwart-dungeons-1.20.1-1.2.8.jar`
+- `L_Ender's Cataclysm 1.21.1-3.33.jar`
 
-[Apple Silicon](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.4/Herps-Launcher-4.0.4-macOS-Apple-Silicon.dmg) · [Intel](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.4/Herps-Launcher-4.0.4-macOS-Intel.dmg)
+## Downloads
 
-Mac users can stay on 4.0.3. This release aligns the launcher version across platforms. The taskbar change applies only to Windows.
+[Windows x64 installer](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.5/Herps-4.0.5-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.5/Herps-4.0.5-Windows-x64-Portable.zip)
 
-## Compatibility
+[Mac Apple Silicon](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.5/Herps-Launcher-4.0.5-macOS-Apple-Silicon.dmg) · [Mac Intel](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.5/Herps-Launcher-4.0.5-macOS-Intel.dmg) · [Checksums](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.5/SHA256SUMS.txt)
 
-The 4.0.3 game engines, mod formats and server protocol are unchanged. Live Diagnostics will still show engine 4.0.3. No world migration or mod reinstall is required. Stop any running server before updating and keep your usual backups.
-
-Windows builds are unsigned. Mac apps are ad hoc signed and lack Apple notarization. [SHA-256 checksums](https://github.com/Zeigen-ft/Herps-Launcher/releases/download/v4.0.4/SHA256SUMS.txt) · [Installation guide](https://github.com/Zeigen-ft/Herps-Launcher/blob/main/docs/HERPS-4.md)
+Stop any server, close Herps and back up saves before updating. Windows builds are unsigned. Mac builds require macOS 15 or later and are ad hoc signed without notarization. The game engines remain at 4.0.3. Existing players can continue using their current profiles.

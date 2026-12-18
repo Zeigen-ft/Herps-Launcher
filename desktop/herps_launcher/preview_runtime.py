@@ -231,7 +231,7 @@ def launch_runtime(app, *, hosting=False):
     bundled = Path(__file__).resolve().parents[1] / "engine" / binary.name
     if not bundled.is_file():
         if hosting:
-            raise ValueError("Reinstall Herps 4.0.4 to restore the modded server engine.")
+            raise ValueError("Reinstall Herps 4.0.5 to restore the modded server engine.")
         return selected
     from herps_engine_payload import ENGINE_SHA
     current = core.digest(binary)
@@ -242,7 +242,7 @@ def launch_runtime(app, *, hosting=False):
             raise ValueError("Use a Round 22 or Herps 4 four-mod profile to host.")
         return selected
     if core.digest(bundled) != ENGINE_SHA:
-        raise ValueError("Reinstall Herps 4.0.4 to restore the verified game engine.")
+        raise ValueError("Reinstall Herps 4.0.5 to restore the verified game engine.")
     armor = binary.with_name("herps-armor.json")
     target = app.state / "runtimes" / ENGINE_SHA[:16]
     if armor.is_file():

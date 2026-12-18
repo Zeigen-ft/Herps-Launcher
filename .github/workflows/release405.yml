@@ -1,0 +1,140 @@
+name: Herps 4.0.5 Quick four-mod setup
+on:
+  push:
+    branches: [release/herps-4.0.5]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python check402.py
+      - name: Verify the 4.0.4 portable base and update launcher files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -eu
+          gh release download v4.0.4 -p 'Herps-4.0.4-Windows-x64-Portable.zip' -O base.zip
+          echo '8b14e29f0f126bf2bf87c18e57834f7e375054ed80662a3862577c293ee92456  base.zip' | sha256sum -c -
+          python package405.py
+      - name: Compile the Windows desktop entry point
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cd desktop
+          rc /fo icon.res icon.rc
+          cl /nologo /O2 /MT start.c icon.res user32.lib /link /subsystem:windows /out:"..\bundle\Herps 4\Herps Launcher.exe"
+      - name: Verify bundled engines and launcher
+        run: |
+          & ".\bundle\Herps 4\runtime\python.exe" -I -B smoke4.py "bundle\Herps 4"
+      - name: Produce installer and portable archive
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc /Qp herps4.iss
+          if ($LASTEXITCODE) {exit 1}
+          cd bundle
+          7z a -tzip -mx=5 "..\dist\Herps-4.0.5-Windows-x64-Portable.zip" "Herps 4" -bso0
+      - name: Verify a fresh per-user installation and portable ZIP
+        run: |
+          $setup = Start-Process ".\dist\Herps-4.0.5-Windows-x64-Setup.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=desktopicon /DIR="D:\Herps test"' -Wait -PassThru
+          if ($setup.ExitCode) {exit 1}
+          & "D:\Herps test\runtime\python.exe" -I -B smoke4.py "D:\Herps test"
+          if ($LASTEXITCODE) {exit 1}
+          $shell = New-Object -ComObject Shell.Application
+          $links = @(
+            (Join-Path ([Environment]::GetFolderPath('Programs')) 'Herps Launcher 4\Herps Launcher 4.lnk'),
+            (Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Herps Launcher 4.lnk')
+          )
+          foreach ($link in $links) {
+            $item = $shell.NameSpace((Split-Path $link)).ParseName((Split-Path $link -Leaf))
+            if ($item.ExtendedProperty("System.AppUserModel.ID") -ne "Herspers.HerpsLauncher.4") { throw "Invalid taskbar identity on $link" }
+            $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+            if ($shortcut.TargetPath -ne 'D:\Herps test\Herps Launcher.exe') { throw "Unexpected target for $link" }
+          }
+          7z t ".\dist\Herps-4.0.5-Windows-x64-Portable.zip" -bso0
+      - shell: bash
+        run: |
+          cd dist
+          sha256sum *.exe *.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Herps4
+          path: |
+            dist/*.zip
+            dist/*.exe
+          if-no-files-found: error
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            label: Apple-Silicon
+            sha: 955efc2956bfae76a04485923966f779a5b7b3fae923e68789e9bced2bb578fc
+          - runner: macos-15-intel
+            label: Intel
+            sha: 18d5e8fb6644fbfffe1d50ed127ce7517bb9146d9dda0c639163044dea165156
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      LABEL: ${{ matrix.label }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python check402.py
+      - name: Update and verify Mac app
+        run: |
+          gh release download v4.0.4 -p "Herps-Launcher-4.0.4-macOS-$LABEL.dmg" -O base.dmg
+          echo "${{ matrix.sha }}  base.dmg" | shasum -a 256 -c -
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/base" base.dmg
+          mkdir volume
+          ditto "$RUNNER_TEMP/base/Herps Launcher.app" "volume/Herps Launcher.app"
+          hdiutil detach "$RUNNER_TEMP/base"
+          chmod -R u+w volume
+          python package405.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Herps4-${{ matrix.label }}
+          path: Herps-Launcher-4.0.5-*.dmg
+          if-no-files-found: error
+  publish:
+    needs: [build, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          cd dist
+          sha256sum *.exe *.zip *.dmg > SHA256SUMS.txt
+          test "$(wc -l < SHA256SUMS.txt)" -eq 4
+          sha256sum -c SHA256SUMS.txt
+          gh release create v4.0.5 --draft --target "$GITHUB_SHA" --title 'Herps Launcher 4.0.5 — Quick four-mod setup' --notes-file ../NOTES4.md *.exe *.zip *.dmg SHA256SUMS.txt
+          gh release edit v4.0.5 --draft=false --latest

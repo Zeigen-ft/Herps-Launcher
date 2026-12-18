@@ -7,8 +7,7 @@ os.environ['QT_QPA_PLATFORM']='windows'
 from PySide6.QtWidgets import QApplication
 from herps_launcher import app,core,onboarding,schematic_client
 import four_pack, nbtlib, yaml
-from PySide6.QtCore import QTimer
-assert app.__version__=='4.0.4'
+assert app.__version__=='4.0.5'
 with tempfile.TemporaryDirectory() as d:
     os.environ['LOCALAPPDATA']=d
     for folder in ['game/Herspers-Minecraft','felled/Herspers-Minecraft','performance-server']:
@@ -47,6 +46,20 @@ with tempfile.TemporaryDirectory() as d:
         assert not onboarding.check(launcher)[1]
         w=app.Window(launcher)
         w.show()
+        from PySide6.QtCore import QTimer
+        from PySide6.QtWidgets import QDialog, QPushButton
+        from herps_launcher.quick_pack import SOURCES
+        assert set(four_pack.EXPECTED) == set(SOURCES)
+        seen = []
+        def review_dialog():
+            dialog = qt.activeModalWidget()
+            if isinstance(dialog, QDialog):
+                seen.extend(b.text() for b in dialog.findChildren(QPushButton))
+                dialog.reject()
+        QTimer.singleShot(100, review_dialog)
+        w.four_mod_setup()
+        assert "Install four mods" in seen and "Open game mods folder" in seen
+        assert launcher.config["profiles"] == ["default"]
         qt.processEvents()
         from ctypes import wintypes
         send = ctypes.windll.user32.SendMessageW
@@ -55,7 +68,7 @@ with tempfile.TemporaryDirectory() as d:
         for size in (0, 1):
             assert send(int(w.winId()), 0x007F, size, 0), "WM_GETICON failed"
         print("Herps shell identity and small and large window icons verified")
-        assert '4.0.4' in w.windowTitle()
+        assert '4.0.5' in w.windowTitle()
         for size in [(800,520),(1280,720)]:
             w.resize(*size)
             for page in range(8):

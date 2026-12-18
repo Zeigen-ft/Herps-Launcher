@@ -1,4 +1,4 @@
-Herps Launcher 4.0.4   |   Windows 10 and 11 x64
+Herps Launcher 4.0.5   |   Windows 10 and 11 x64
 
 1. Close older copies of Herps. Open Herps Launcher from Start.
    Portable users should extract the entire ZIP before opening Herps Launcher.exe.
@@ -12,13 +12,15 @@ Herps Launcher 4.0.4   |   Windows 10 and 11 x64
 4. When preparation finishes, choose Play. No Rust or Python setup is needed.
 
 Optional four-mod profile
-On Home choose Set up four mods. Select one folder with your original JARs
-for AdventureZ 1.6.2 (26.3), Stalwart Dungeons 1.2.8 (1.20.1) and L_Ender's
-Cataclysm 3.33 (1.21.1). The independent Vantage HUD is included. Setup checks
-the exact files and builds a local profile named herps4 or herps4_2 etc.
-Keep the converted data private. Press Play and create a NEW world. V toggles
-the HUD. These partial ports have simplified or absent mechanics and creatures.
-Use a different profile for Litematica. Clean startup uses a separate game folder.
+Choose Set up four mods on Home or Mods. Reuse a listed profile, or create
+a new one. Choose Open game mods folder to add original JARs. Setup also
+checks Downloads and Downloads/HERPS MODS when selected. You can opt in
+to look for missing originals on Modrinth. Availability varies.
+Use AdventureZ 1.6.2 (26.3), Stalwart Dungeons 1.2.8 (1.20.1) and
+L_Ender's Cataclysm 3.33 (1.21.1). Vantage HUD is included.
+Choose Install four mods. Keep converted files private. These are partial
+ports. Use a new world for testing and a separate profile for Litematica.
+
 Modded multiplayer
 Stop the original server and connect to Tailscale. On each PC, select the
 matching four-mod profile. Keep the existing port lock. On the host, choose

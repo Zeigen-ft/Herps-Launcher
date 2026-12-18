@@ -291,34 +291,8 @@ class Window(QMainWindow):
                         progress=self.statusBar().showMessage)
 
     def four_mod_setup(self):
-        from . import onboarding as guide
-        self.require_idle()
-        name=guide.next_profile(self.launcher)
-        box=QMessageBox(self)
-        box.setWindowTitle("Set up four mods")
-        box.setTextFormat(Qt.PlainText)
-        box.setText(f"Create a separate profile named {name} and switch to it? Your existing worlds stay in their profiles.\n\n"
-                    "Choose one folder containing these three original JARs.\n"
-                    "• AdventureZ 1.6.2 for 26.3\n• Stalwart Dungeons 1.2.8 for 1.20.1\n• Cataclysm 3.33 for 1.21.1\n\n"
-                    "Herps converts local data and enables its bundled armor engine and Vantage HUD. The HUD reads game and input data, draws panels, uses chat and stores preferences.\n\n"
-                    "These are partial conversions. Start a new world. Litematica stays separate.")
-        box.setStandardButtons(QMessageBox.Ok|QMessageBox.Cancel)
-        box.setDefaultButton(QMessageBox.Cancel)
-        if box.exec()!=QMessageBox.Ok: return
-        folder=QFileDialog.getExistingDirectory(self,"Choose the folder containing all three JARs",str(Path.home()/"Downloads"))
-        if not folder: return
-        dest=self.launcher.state/"packs4"/name
-        self.statusBar().showMessage("Checking the three original JARs…")
-        def finish(_):
-            guide.activate(self.launcher,name,dest)
-            self.profile.blockSignals(True)
-            self.profile.addItem(name)
-            self.profile.setCurrentText(name)
-            self.profile.blockSignals(False)
-            self.navigate(0)
-            self.statusBar().showMessage(f"{name} is ready. Choose Play, create a new world and press V for the HUD.")
-        self.start_work(lambda emit: guide.convert(self.launcher,Path(folder),dest,emit), finish,
-                        progress=self.statusBar().showMessage)
+        from .quick_pack import show_setup
+        show_setup(self)
 
     def home_page(self):
         box = self.page("Your standalone world awaits", "Choose a profile, check your setup and launch Minecraft Java Edition.")
